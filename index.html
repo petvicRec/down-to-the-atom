@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Down to the atom</title>
+<meta name="description" content="Fly through a frozen meadow and zoom into anything, from a whole person to a single nucleus.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="A ginger woman holding purple wildflowers in a meadow. Drag to look, scroll to zoom, W A S D to fly."></canvas>
+<div id="cap" aria-live="polite"><h1 id="title"></h1><p id="text"></p></div>
+<nav id="ladder" aria-label="Scale"><div id="needle"></div></nav>
+<div id="scale"><div id="rulet"></div><div id="rule"></div></div>
+<div id="top"><div id="spots" role="group" aria-label="Zoom into"><span>Zoom into</span><button data-spot="skin">skin</button><button data-spot="hair">hair</button><button data-spot="eye">eye</button><button data-spot="petal">petal</button><button data-spot="leaf">leaf</button><button data-spot="dress">dress</button></div>
+<div id="right"><label for="light">Sun</label><input id="light" type="range" min="0" max="1" step="0.01" value="0.74"><button id="home">Back to start</button></div></div>
+<p id="hint"><span class="mouse">Scroll or click to zoom into anything. Drag to look around. Fly with W A S D, up and down with E and Q.</span><span class="touch">Tap or pinch to zoom into anything. Drag to look around.</span></p>
+<a id="credit" href="https://unsplash.com/photos/woman-in-brown-sweater-holding-purple-flowers-mqEHsikTnpE" target="_blank" rel="noopener">Backdrop photo: Олег Мороз, Unsplash</a>
+<div id="load"><p id="loadmsg">Growing the meadow</p><div><i id="bar"></i></div></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

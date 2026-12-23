@@ -1,0 +1,5 @@
+// Contact sheets for checking many views at once. Loaded only with ?debug.
+window.sheet=(views,cols=3,n=30)=>{const cw=1280/cols,rows=Math.ceil(views.length/cols),h=cw*820/1280;let c=document.getElementById('sheet');if(!c){c=document.createElement('canvas');c.id='sheet';c.style.cssText='position:fixed;inset:0;z-index:99;width:1280px';document.body.append(c)}c.width=2560;c.height=rows*h*2;c.style.height=rows*h+'px';const g=c.getContext('2d');
+  views.forEach((v,i)=>{v();dz.S.fly=dz.S.dive=null;dz.S.zoom=0;dz.touch();dz.frames(n);g.drawImage(document.getElementById('view'),(i%cols)*cw*2,Math.floor(i/cols)*h*2,cw*2,h*2)});return dz.G.gl.getError()};
+window.look=(c,t)=>()=>{const f=t.map((x,i)=>x-c[i]),l=Math.hypot(...f);dz.S.yaw=Math.atan2(f[0],-f[2]);dz.S.pitch=Math.asin(f[1]/l);dz.S.P=t.slice();dz.S.rel=c.map((x,i)=>x-t[i]);dz.S.hit=null;dz.S.focus=l};
+window.at=(k,d)=>()=>{const t=dz.W.spots[k]||[.9,.45,.45];look([t[0]+.1,t[1]+.05,t[2]+.62],t)();dz.target(0,0);if(k==='leaf'){dz.S.micro.mat=5}while(dz.dist()>d*1.001)dz.setDist(Math.max(d,dz.dist()*.8))};
