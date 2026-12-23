@@ -45,7 +45,7 @@ export function build(H,R){
       let d=.0065+(1-arm)*(.0035*ns(th*9+y*14)*sm(1.30,1.12,y)+.0030*Math.sin(th*34+ns(y*20))*Math.exp(-(((y-1.0)/.055)**2)));const s=(a-.163)*1.35,el=Math.exp(-(((a-.325)/.035)**2)),sh=Math.exp(-(((a-.19)/.035)**2));
       d+=arm*(.0045*sm(.36,.42,a)+.0045*el*Math.sin(s*210+y*60+z*40)+.0028*ns(s*46+z*50))+.0025*sh*Math.sin(y*170+a*120);d*=1-.55*Math.exp(-(((y-.988)/.012)**2))*(1-arm);
       for(let c=0;c<3;c++)m.p[j+c]+=n[i*3+c]*d}}
-  {const m=M.skirt;for(let j=0;j<m.p.length;j+=6){const y=m.p[j+1],t=Math.min(1,Math.max(0,(1.008-y)/.70)),x=m.p[j]-.003,z=m.p[j+2]-.012,th=Math.atan2(x,z),f=1+(.10*t*sm(0,.35,t)+.012)*(.6*Math.sin(th*11+1.6*Math.sin(th*2+.5)+t*.6)+.4*Math.sin(th*17+2.1*Math.sin(th*3)-t));m.p[j]=.003+x*f;m.p[j+2]=.012+z*f;m.p[j+1]+=.008*t*Math.sin(th*5)}}
+  {const m=M.skirt;for(let j=0;j<m.p.length;j+=6){const y=m.p[j+1],t=Math.min(1,Math.max(0,(1.008-y)/.70)),x=m.p[j]-.003,z=m.p[j+2]-.012,th=Math.atan2(x,z),f=1+(.155*t*sm(0,.35,t)+.016)*(.6*Math.sin(th*11+1.6*Math.sin(th*2+.5)+t*.6)+.4*Math.sin(th*17+2.1*Math.sin(th*3)-t));m.p[j]=.003+x*f;m.p[j+2]=.012+z*f;m.p[j+1]+=.008*t*Math.sin(th*5)}}
   const parts=out.parts={};for(const k in M){const m=M[k];parts[k]={p:m.p,q:m.q,n:normals(m.p,m.q,6),t:tris(m.q)}}
   const B=parts.body,rn=normals(B.p,B.q,6,3),near=new Near([{p:B.p,n:B.n},{p:parts.tights.p,n:parts.tights.n}]);out.near=near;
   const headV=[];for(let i=0;i<B.p.length/6;i++)if(B.p[i*6+4]>1.47&&B.p[i*6+5]>-.2)headV.push(i);
@@ -68,15 +68,16 @@ export function build(H,R){
   const pool=headV.filter(i=>{const x=B.p[i*6+3],y=B.p[i*6+4],z=B.p[i*6+5];return y>hl(z)+.001&&!(Math.abs(x)>.0735&&y<1.592&&z<.05&&z>-.02)});
   const roots=[],grid=new Map(),gk=(p)=>p.map(v=>Math.floor(v/.0052)).join();for(let t=0;t<26000&&roots.length<1700;t++){const i=pool[Math.floor(R()*pool.length)],p=[B.p[i*6+3],B.p[i*6+4],B.p[i*6+5]],k=gk(p);if(grid.has(k))continue;grid.set(k,1);roots.push([p,[rn[i*3],rn[i*3+1],rn[i*3+2]],[B.p[i*6],B.p[i*6+1],B.p[i*6+2]]])}
   const G=new Float32Array(NP*roots.length*4),part0=.013,iv=v=>[0,1,2].map(i=>hr[i]*v[0]+hr[3+i]*v[1]+hr[6+i]*v[2]);
-  roots.forEach(([r,n,w],g)=>{const part=part0+.0045*Math.sin(r[2]*95)+.0035*(R()-.5),s=r[0]>part?1:-1,dp=Math.abs(r[0]-part),fr=sm(.02,.10,r[2]),top=sm(1.585,1.655,r[1]),L=(.41+.10*R())*(1-.10*fr)+.10*top,lift=.0035+.009*R()*(.45+.55*top);
+  roots.forEach(([r,n,w],g)=>{const part=part0+.0045*Math.sin(r[2]*95)+.0035*(R()-.5),s=r[0]>part?1:-1,dp=Math.abs(r[0]-part),fr=sm(.02,.10,r[2]),top=sm(1.585,1.655,r[1]),L=(.41+.10*R())*(1-.10*fr)+.10*top,lift=.0030+.0065*R()*(.45+.55*top),wide=(fr>.45?.080:.100)+.030*R();
     const bk=sm(.075,.015,r[2]);const wv=rot([(s*(.80+.45*top))*(1-bk)+bk*(r[0]/.075)*.55,-.10-.35*bk,-.70*(1-.35*fr)]);let p=w.slice(),d=V.norm(V.add(V.mul(rot(n),.30),V.mul(wv,.9)));const ds=L/(NP-1)/3,front=fr>.45||R()<.22;
-    for(let i=0;i<NP;i++){G.set([p[0],p[1],p[2],lift],(g*NP+i)*4);for(let q=0;q<3;q++){const t=(i+q/3)/(NP-1),o=p;const comb=Math.exp(-t*12.);let want=V.add([0,-1,0],V.mul(wv,1.5*comb));const h=near.at(p);if(h&&h.d<.03&&h.n[1]>.25&&p[1]<1.42)want=V.add(want,[0,0,(front?.9:-1.0)*h.n[1]]);
+    for(let i=0;i<NP;i++){G.set([p[0],p[1],p[2],lift],(g*NP+i)*4);for(let q=0;q<3;q++){const t=(i+q/3)/(NP-1),o=p;const comb=Math.exp(-t*12.);let want=V.add([0,-1,0],V.mul(wv,1.5*comb));const h=near.at(p);if(h&&h.d<.03&&h.n[1]>.25&&p[1]<1.42)want=V.add(want,[-Math.sign(p[0])*.55*sm(.02,.14,Math.abs(p[0])),0,(front?1.0:-1.2)*h.n[1]]);
+        {const x=p[0]-.01,a=Math.abs(x);if(p[1]<1.55)want=V.add(want,[-Math.sign(x)*1.7*sm(wide-.02,wide+.045,a),0,0])}
         d=V.norm(V.add(V.mul(d,.72),V.mul(V.norm(want),.28)));p=V.add(p,V.mul(d,ds));
         for(let e=0;e<2;e++){const c=near.at(p);if(!c)break;const m=(p[1]<1.40?.003+.011*((g*.618)%1):lift*sm(0,.10,t)+.0015);if(c.d<m&&c.d>-.05)p=V.add(p,V.mul(c.n,(m-c.d)*.9))}
         const l=V.add(h0,iv(V.sub(p,hp)));if(l[2]>.045&&l[1]<1.62&&l[1]>1.43){const lim=.054+.012*sm(1.60,1.52,l[1]);const a=Math.abs(l[0]);if(a<lim){l[0]=s*(a+(lim-a)*.45);p=toW(l)}}
         const mv=V.sub(p,o),ml=V.len(mv);if(ml>1e-6)d=V.norm(V.add(V.mul(d,.35),V.mul(mv,.65/ml)))}}});
   out.guides=G;out.ng=roots.length;
-  const N=out.nh=84000,a=new Float32Array(N*4),b=new Float32Array(N*4);for(let i=0;i<N;i++){const g=i%roots.length;a.set([g,R(),R(),R()],i*4);b.set([R()*6.2832,Math.sqrt(R()),.80+.24*R(),R()],i*4)}out.ha=a;out.hb=b;
+  const N=out.nh=84000,a=new Float32Array(N*4),b=new Float32Array(N*4);for(let i=0;i<N;i++){const g=i%roots.length;a.set([g,R(),R(),R()],i*4);b.set([R()*6.2832,Math.sqrt(R()),.62+.42*Math.sqrt(R()),R()],i*4)}out.ha=a;out.hb=b;
   // ---- flowers in her right hand
   const f1=J['finger2-3.R'].p,f2=J['finger5-3.R'].p,k1=J['finger3-1.R'].p,fist=V.mix(V.mix(f1,f2,.5),k1,.42),ax=V.norm(V.sub(J['finger2-3.R'].p,J['finger5-3.R'].p));out.fist=fist;out.axis=V.norm([ax[0]*.35+.10,Math.abs(ax[1])+.55,ax[2]*.35+.10]);
   const nearest=(P,t)=>{let b=1e9,k=0;for(let i=0;i<P.p.length;i+=6){const d=(P.p[i+3]-t[0])**2+(P.p[i+4]-t[1])**2+(P.p[i+5]-t[2])**2;if(d<b){b=d;k=i}}return[P.p[k],P.p[k+1],P.p[k+2]]};

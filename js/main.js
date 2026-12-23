@@ -13,30 +13,57 @@ const aim=f=>[Math.atan2(f[0],-f[2]),Math.asin(clamp(f[1],-1,1))];
 const light=()=>{const k=S.light,az=2.22-.25*(1-k),el=.40+.30*(1-k);return{k,dir:V.norm([Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)]),sun:V.mul([3.7,2.75,1.75],k),sky:V.mix([.80,.85,.93],[.56,.61,.72],k),gnd:[.16,.17,.10],soft:1-k*.85}};
 let G,gl,W,M,ui,FIN,ADD,T={},size=[0,0],scale=1,dirty=true,last=0,ema=16,moving=0,need=true;
 const R=rng(5),halton=(i,b)=>{let f=1,r=0;while(i>0){f/=b;r+=f*(i%b);i=Math.floor(i/b)}return r};
-const FINFS=`in vec2 uv;uniform sampler2D uT;uniform float uN,uV,uSeed;uniform vec2 uPxl;out vec4 o;
+const FINFS=`in vec2 uv;uniform sampler2D uT;uniform float uN,uV,uSeed,uSh;uniform vec2 uPxl;out vec4 o;
 float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
-void main(){vec3 c=max(texture(uT,uv).rgb,0.);vec3 b=vec3(0);for(int i=0;i<12;i++){float a=float(i)*2.4,r=sqrt(float(i)+.5)*.011;b+=max(textureLod(uT,uv+vec2(cos(a)*uPxl.y/uPxl.x,sin(a))*r,0.).rgb-1.1,0.);}c+=b/12.*.35;
+void main(){vec3 c=max(texture(uT,uv).rgb,0.);if(uSh>0.){vec2 e=1./uPxl;vec3 a=vec3(0),lo=c,hi=c;for(int i=0;i<4;i++){vec3 s=max(textureLod(uT,uv+e*vec2(i<2?i*2-1:0,i<2?0:i*2-5),0.).rgb,0.);a+=s*.25;lo=min(lo,s);hi=max(hi,s);}c=clamp(c+(c-a)*uSh,lo*.9,hi*1.08);}vec3 b=vec3(0);for(int i=0;i<12;i++){float a=float(i)*2.4,r=sqrt(float(i)+.5)*.011;b+=max(textureLod(uT,uv+vec2(cos(a)*uPxl.y/uPxl.x,sin(a))*r,0.).rgb-1.1,0.);}c+=b/12.*.35;
   vec2 q=uv-.5;c*=1.-dot(q,q)*.55*uV;c*=.98;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);c=pow(clamp(c,0.,1.),vec3(1./2.2));{float l=dot(c,vec3(.30,.59,.11));c=mix(vec3(l),c,.90);c+=vec3(.010,.002,-.010)*(l-.35);}c+=(h(gl_FragCoord.xy+uSeed)-.5)*.018;o=vec4(c,1.);}`;
-function resize(){const dpr=Math.min(devicePixelRatio||1,2),cw=cv.clientWidth||innerWidth,ch=cv.clientHeight||innerHeight;let s=Math.min(dpr,Math.sqrt(2.1e6/(cw*ch)));const w=Math.max(2,Math.round(cw*s)),h=Math.max(2,Math.round(ch*s));
+// Joins a new picture to what is already there. The world is frozen, so while the camera moves each point can be
+// traced back to where it was a moment ago and keep the detail gathered so far.
+const ADDFS=`in vec2 uv;uniform sampler2D uA,uM,uPrev,uG,uD;uniform float uMi,uK,uKG,uMode;uniform vec2 uQ,uRS,uJ,uT,uNF;uniform vec3 uR,uU,uF,uDC,uPR,uPU,uPF;out vec4 o;
+float lin(float d){return 2.*uNF.x*uNF.y/(uNF.x+uNF.y-(2.*d-1.)*(uNF.y-uNF.x));}
+vec3 tm(vec3 c){return c/(1.+dot(c,vec3(.3,.6,.1)));}vec3 im(vec3 c){return c/max(1.-dot(c,vec3(.3,.6,.1)),.02);}
+vec4 cat(sampler2D t,vec2 p){vec2 s=vec2(textureSize(t,0)),q=p*s,c=floor(q-.5)+.5,f=q-c;vec2 w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w=w1+w2,a=(c-1.)/s,b=(c+w2/w)/s,d=(c+2.)/s;
+  vec4 r=textureLod(t,vec2(b.x,a.y),0.)*w.x*w0.y+textureLod(t,vec2(a.x,b.y),0.)*w0.x*w.y+textureLod(t,b,0.)*w.x*w.y+textureLod(t,vec2(d.x,b.y),0.)*w3.x*w.y+textureLod(t,vec2(b.x,d.y),0.)*w.x*w3.y;return r/(w.x*w0.y+w0.x*w.y+w.x*w.y+w3.x*w.y+w.x*w3.y);}
+void main(){ivec2 lim=ivec2(uRS)-1;
+  if(uMode<.5){vec3 a=uMi<1.?texture(uA,min(uv*uQ,uQ-.5/vec2(textureSize(uA,0)))).rgb:vec3(0),m=uMi>0.?texture(uM,uv).rgb*mix(vec3(1.),texelFetch(uG,ivec2(0),0).rgb,uKG):vec3(0);vec3 c=min(mix(a,m,uMi),vec3(24.));if(any(isnan(c)))c=vec3(0);
+    float z=1.;for(int i=0;i<9;i++)z=min(z,texelFetch(uD,clamp(ivec2(uv*uRS)+ivec2(i%3-1,i/3-1),ivec2(0),lim),0).r);o=vec4(uK>=1.?c:mix(texture(uPrev,uv).rgb,c,uK),lin(z));return;}
+  vec2 p=uv*uRS,q=p-uJ;ivec2 c0=ivec2(floor(q));vec3 sum=vec3(0),m1=vec3(0),m2=vec3(0);float ws=0.,wm=0.,z=1.,kk=2.2/(uQ.x*uQ.x);
+  for(int i=0;i<9;i++){ivec2 k=clamp(c0+ivec2(i%3-1,i/3-1),ivec2(0),lim);vec3 c=texelFetch(uA,k,0).rgb;if(any(isnan(c)))c=vec3(0);c=tm(min(c,vec3(24.)));vec2 d=vec2(k)+.5-q;float w=exp(-dot(d,d)*kk);sum+=c*w;ws+=w;wm=max(wm,w);m1+=c;m2+=c*c;z=min(z,texelFetch(uD,k,0).r);}
+  vec3 cur=sum/max(ws,1e-5);m1/=9.;vec3 sg=sqrt(max(m2/9.-m1*m1,0.));float zl=lin(z);
+  vec2 n=uv*2.-1.;vec3 w=(uF+uR*n.x*uT.x+uU*n.y*uT.y)*zl+uDC;float zp=dot(w,uPF);vec2 pu=vec2(dot(w,uPR)/uT.x,dot(w,uPU)/uT.y)/zp*.5+.5;
+  float k=uK*mix(.35,1.,clamp(wm*1.2,0.,1.));vec3 h=cur;
+  if(zp>0.&&all(greaterThan(pu,vec2(0)))&&all(lessThan(pu,vec2(1)))){float hz=texelFetch(uPrev,ivec2(pu*vec2(textureSize(uPrev,0))),0).a;bool ok=abs(hz-zp)<.025*zp+.004;h=tm(max(cat(uPrev,pu).rgb,0.));float g=ok?3.5:1.1;h=clamp(h,m1-sg*g-.004,m1+sg*g+.004);if(!ok)k=max(k,.22);}else{k=1.;}
+  o=vec4(im(mix(h,cur,k)),zl);}`;
+function resize(){const dpr=Math.min(devicePixelRatio||1,2),cw=cv.clientWidth||innerWidth,ch=cv.clientHeight||innerHeight;const cap=matchMedia('(pointer:coarse)').matches?2.4e6:5.4e6;let s=Math.min(dpr,Math.sqrt(cap/(cw*ch)));const w=Math.max(2,Math.round(cw*s)),h=Math.max(2,Math.round(ch*s));
   if(w===size[0]&&h===size[1])return;size=[w,h];cv.width=w;cv.height=h;for(const k in T)T[k].del();
-  T={ms:G.msaa(w,h,4),a:G.target(w,h),b:G.target(w,h,1,gl.RGBA32F),c:G.target(w,h,1,gl.RGBA32F),m:G.target(w,h)};need=true}
+  const F=gl.getExtension('OES_texture_float_linear')?gl.RGBA32F:gl.RGBA16F,k=Math.min(1,Math.sqrt(2.1e6/(w*h))),a=G.target(w,h),dt=gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D,dt);gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT32F,w,h);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.bindFramebuffer(gl.FRAMEBUFFER,a.f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,dt,0);
+  const del=a.del;a.d=dt;a.del=()=>{gl.deleteTexture(dt);del()};hist=null;
+  T={ms:G.msaa(w,h,4),a,b:G.target(w,h,1,F),c:G.target(w,h,1,F),m:G.target(Math.round(w*k),Math.round(h*k))};need=true}
 // The world itself is drawn down to a few millimetres; only then does the close-up take over.
 const WIDE=[.0115,.0050],HAND={6:[.0068,.0036],2:[.0025,.0010],4:[.0040,.0017],5:[.0040,.0017]};
 export const microAmount=()=>{const[a,b]=HAND[S.hit?.mat]||WIDE;return S.micro?smooth(Math.log10(a),Math.log10(b),Math.log10(dist())):0};
 const refr=()=>S.hit?.mat===6?smooth(.0075,.035,dist()):1;
-let quality=.8;
-function draw(sub){const[W0,H0]=size,Q=moving>1?quality:1,w=Math.round(W0*Q),h=Math.round(H0*Q),n=S.frame,L=light(),d=dist(),C=cam(),B=basis(),mi=microAmount();
-  const jx=n?halton(n%256+1,2)-.5:0,jy=n?halton(n%256+1,3)-.5:0;const la=n?halton(n%512+1,5)*6.2831:0,lr=n?Math.sqrt(halton(n%512+1,7)):0;
+// quality / rest: share of the screen's pixels drawn per axis while moving and at rest. Both adapt to the graphics card.
+let quality=.6,frameGap=16,rest=1,tick=0,hist=null,h0=0;
+function draw(){const[W0,H0]=size,mv=moving>0,n=S.frame,L=light(),d=dist(),C=cam(),B=basis(),mi=microAmount(),t=Math.tan(S.fov/2),as=W0/H0;
+  const Q=mv?quality:rest,w=Math.round(W0*Q),h=Math.round(H0*Q),ix=mi>0?(mv?0:n):mv?tick++%64+1:n+1;
+  const jx=ix?halton(ix%256+1,2)-.5:0,jy=ix?halton(ix%256+1,3)-.5:0,la=ix?halton(ix%512+1,5)*6.2831:0,lr=ix?Math.sqrt(halton(ix%512+1,7)):0;
   const soft=.018+.10*(1-L.k),jd=V.norm(V.add(L.dir,[Math.cos(la)*lr*soft,Math.sin(la*1.7)*lr*soft*.6,Math.sin(la)*lr*soft]));
-  let src=null;
-  if(mi<1){const near=clamp(d*.12,.0001,.05),fd=S.focus,ap=Math.min(.011,fd*.012)*(n?1:0),bx=Math.cos(la*2.3)*Math.sqrt(halton(n%512+1,11))*ap,by=Math.sin(la*2.3)*Math.sqrt(halton(n%512+1,11))*ap;
-    const cl=V.add(C,V.add(V.mul(B.r,bx),V.mul(B.u,by)));if(!n||n%2===0||!W.svp){const k=smooth(1.1,2.1,d),c=V.mix(S.P,[C[0]*.45,.75,C[2]*.45+.2],S.hit||d<1.2?k:1);W.shadows(C,{c,r:Math.max(.10,Math.min(d*.95,1.1)*(1-k)+3.4*k)},L,jd)}
-    W.draw(T.ms.f,w,h,cl,B,S.fov,near,{...L,dir:jd,lod:clamp(1.35-.42*d,.42,1)*(moving>1?.72:1)},{x:2*jx/w,y:2*jy/h,sx:-bx/fd,sy:-by/fd},S.micro?{uRef:refr(),uTw:S.hit?smooth(.24,.09,d):0,uTm:S.micro.mat,uTc:V.sub(cl,S.P),uTt:S.micro.t,uTb:S.micro.b,uTn:S.micro.n,uTa:S.micro.ta,uTk:S.micro.tk}:{uRef:1,uTw:0});
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,T.ms.f);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,T.a.f);gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT,gl.NEAREST);src=T.a.t[0]}
-  if(mi>0){M.draw(T.m,{w:W0,h:H0,S,d,B,fov:S.fov,light:L,jd,n,jx,jy,la,lr,moving:moving>0,mi,ref:refr()});if(mi<1)M.match(0,T.a.t[0],T.m.t[0],Q)}
+  const near=clamp(d*.12,.0001,.05);
+  // Can the last picture be reused? Yes, unless the view jumped or a close-up is in it.
+  const moved=hist?V.len(V.sub(C,hist.C)):9,reuse=!!hist&&mi===0&&moved<.25*Math.max(.05,d)&&V.dot(B.f,hist.B.f)>.8;
+  if(!n&&!mv)h0=reuse?8:0;
+  if(mi<1){const fd=S.focus,ap=mv?0:Math.min(.0016,fd*.006),bx=Math.cos(la*2.3)*Math.sqrt(halton(n%512+1,11))*ap,by=Math.sin(la*2.3)*Math.sqrt(halton(n%512+1,11))*ap;
+    const cl=V.add(C,V.add(V.mul(B.r,bx),V.mul(B.u,by)));if((mv?tick%4===1:!n||n%2===0)||!W.svp){const k=smooth(1.1,2.1,d),c=V.mix(S.P,[C[0]*.45,.75,C[2]*.45+.2],S.hit||d<1.2?k:1);W.shadows(C,{c,r:Math.max(.10,Math.min(d*.95,1.1)*(1-k)+3.4*k)},L,jd)}
+    W.draw(T.ms.f,w,h,cl,B,S.fov,near,{...L,dir:jd,mv,lod:clamp(1.32-.27*d,.42,1)},{x:2*jx/w,y:2*jy/h,sx:-bx/fd,sy:-by/fd},S.micro?{uRef:refr(),uTw:S.hit?smooth(.24,.09,d):0,uTm:S.micro.mat,uTc:V.sub(cl,S.P),uTt:S.micro.t,uTb:S.micro.b,uTn:S.micro.n,uTa:S.micro.ta,uTk:S.micro.tk}:{uRef:1,uTw:0});
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,T.ms.f);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,T.a.f);gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST)}
+  if(mi>0){M.draw(T.m,{w:T.m.w,h:T.m.h,S,d,B,fov:S.fov,light:L,jd,n,jx,jy,la,lr,moving:mv,mi,ref:refr()});if(mi<1)M.match(0,T.a.t[0],T.m.t[0],Q)}
   gl.disable(gl.DEPTH_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,T.c.f);gl.viewport(0,0,W0,H0);
-  ADD.use().set({uMi:mi,uK:1/(n+1),uQ:[w/W0,h/H0],uKG:M.keep(0,d,(HAND[S.hit?.mat]||WIDE)[1])}).tex('uG',3,M.g[0].t[0]).tex('uA',0,T.a.t[0]).tex('uM',1,T.m.t[0]).tex('uPrev',2,T.b.t[0]);G.full();[T.b,T.c]=[T.c,T.b];
-  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W0,H0);FIN.use().set({uV:1,uSeed:0,uPxl:[W0,H0]}).tex('uT',0,T.b.t[0]);G.full();S.frame++}
+  const temporal=reuse&&(mv||!n),P=hist||{B};
+  ADD.use().set({uMi:mi,uMode:temporal?1:0,uK:temporal?(mv?.10:.12):mv||!n?1:1/(n+1+h0),uQ:[w/W0,h/H0],uRS:[w,h],uJ:[jx,jy],uR:B.r,uU:B.u,uF:B.f,uT:[t*as,t],uNF:[near,260],uDC:hist?V.sub(C,hist.C):[0,0,0],uPR:P.B.r,uPU:P.B.u,uPF:P.B.f,uKG:M.keep(0,d,(HAND[S.hit?.mat]||WIDE)[1])}).tex('uG',3,M.g[0].t[0]).tex('uA',0,T.a.t[0]).tex('uM',1,T.m.t[0]).tex('uPrev',2,T.b.t[0]).tex('uD',4,T.a.d);G.full();[T.b,T.c]=[T.c,T.b];
+  hist=mi===0?{C,B}:null;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W0,H0);FIN.use().set({uV:1,uSeed:0,uPxl:[W0,H0],uSh:mi>0?0:.35}).tex('uT',0,T.b.t[0]);G.full();S.frame++}
 // ---- interaction ----------------------------------------------------------
 const touch=()=>{S.frame=0;need=true;S.idle=0};
 const ray=(nx,ny,B=basis())=>{const t=Math.tan(S.fov/2);return V.norm(V.add(B.f,V.add(V.mul(B.r,nx*t*size[0]/size[1]),V.mul(B.u,ny*t))))};
@@ -69,9 +96,9 @@ export function dive(at){if(dist()>.07&&!target(...at))return;S.zoom=0;S.dive={t
 // One unbroken move from wherever you stand: turn to face the spot while approaching it, and keep going.
 const OFF={eye:[.10,.02,.40],leaf:null},MAT={skin:1,hair:2,dress:3,petal:4,leaf:5,eye:6};
 export function spot(k){S.zoom=0;S.fly=S.glide=null;if(dist()<.3){S.dive={to:.75,then:()=>spot(k)};return}
-  let c,f;if(k==='leaf'){c=[.86,.88,1.17];f=V.norm(V.sub([.7359,.6323,.9103],c))}else{const p=W.spots[k];c=V.add(p,OFF[k]||[.10,.05,.62]);f=V.norm(V.sub(p,c))}
+  let c,f;if(k==='leaf'){c=[1.066,.88,.639];f=V.norm(V.sub([1.1092,.535,.3298],c))}else{const p=W.spots[k];c=V.add(p,OFF[k]||[.10,.05,.62]);f=V.norm(V.sub(p,c))}
   const[y,p]=aim(f),B=basis(y,p);let h=pickRay(c,B,f,{want:MAT[k],ref:k==='eye'?0:1});if(!h)return;h=sharpen(h,c,B);lock(h);
-  const uo=V.norm(V.sub(c,h.p)),u0=V.norm(S.rel),a=Math.acos(clamp(V.dot(uo,u0),-1,1)),keep=Math.min(a,.30);let u1=uo;if(a>1e-3)u1=V.norm(V.add(V.mul(uo,Math.sin(a-keep)),V.mul(u0,Math.sin(keep))));if(V.dot(u1,h.n)<.5&&V.dot(uo,h.n)>V.dot(u1,h.n))u1=uo;
+  const uo=V.norm(V.sub(c,h.p)),u0=V.norm(S.rel),a=Math.acos(clamp(V.dot(uo,u0),-1,1)),keep=k==='petal'||k==='leaf'?0:Math.min(a,.30);let u1=uo;if(a>1e-3)u1=V.norm(V.add(V.mul(uo,Math.sin(a-keep)),V.mul(u0,Math.sin(keep))));if(V.dot(u1,h.n)<.5&&V.dot(uo,h.n)>V.dot(u1,h.n))u1=uo;
   const[y0,p0]=aim(V.mul(u0,-1));let dy=S.yaw-y0;dy-=Math.round(dy/6.28318)*6.28318;const ang=Math.acos(clamp(V.dot(u0,u1),-1,1));S.glide={t:0,T:1.9+ang*.9,u0,u1,ang,off:[dy,S.pitch-p0],wait:ang>.9};S.dive={to:MIND};touch()}
 export function home(){S.dive=null;if(dist()<.3){S.dive={to:.5,then:()=>flyTo({c:HOME.cam,y:HOME.yaw,p:HOME.pitch,d:2.2})}}else flyTo({c:HOME.cam,y:HOME.yaw,p:HOME.pitch,d:2.4})}
 export function goScale(d){if(!S.hit)target(0,0);S.zoom=0;S.dive={to:d}}
@@ -98,13 +125,16 @@ function step(dt){const d=dist();
   S.vel=V.mix(S.vel,want,1-Math.exp(-dt*7));if(V.len(S.vel)>.004)move(V.mul(S.vel,dt));else S.vel=[0,0,0];
   if(!drag&&(Math.abs(S.spin[0])+Math.abs(S.spin[1])>.3)){S.spin=S.spin.map(x=>x*Math.exp(-dt*7));turn(S.spin[0],S.spin[1],0)}}
 // Measures what a moving frame really costs on this graphics card and trades sharpness for smoothness.
-let tq=null,qs=null;function timed(f){if(!tq||qs||moving<2){f();return poll()}qs=gl.createQuery();gl.beginQuery(tq.TIME_ELAPSED_EXT,qs);f();gl.endQuery(tq.TIME_ELAPSED_EXT)}
-function poll(){if(!qs||!gl.getQueryParameter(qs,gl.QUERY_RESULT_AVAILABLE))return;const ms=gl.getQueryParameter(qs,gl.QUERY_RESULT)/1e6;if(!gl.getParameter(tq.GPU_DISJOINT_EXT)&&ms>0){ema+=(ms-ema)*.3;if(ema>14.5)quality=Math.max(.55,quality-.035);else if(ema<10.5)quality=Math.min(1,quality+.012)}gl.deleteQuery(qs);qs=null}
-function loop(t){requestAnimationFrame(loop);const gap=t-last,dt=Math.min(.05,gap/1000||.016);last=t;const f0=S.frame;step(dt);if(need){need=false;moving=6}else if(moving>0)moving--;
-  if(moving===1&&dist()>.3){focusCenter();S.frame=0}
-  if(S.frame<220){const N=!moving&&S.frame>2&&microAmount()<.5?1:1;for(let i=0;i<N;i++)timed(draw)}ui.update(S,dist(),M)}
+let tq=null,qs=null,slow=0;
+const adapt=(ms,mv)=>{if(mv){if(frameGap>200)return;ms=Math.min(ms,frameGap);ema+=(ms-ema)*.2;if(ema>19)quality=Math.max(.5,quality-.02);else if(ema<14)quality=Math.min(1,quality+.01)}else if(frameGap<400&&Math.min(ms,frameGap)>110){if(++slow>3){rest=Math.max(.65,rest-.1);slow=0}}else slow=0};
+function timed(f){if(!tq||qs){f();return poll()}qs={q:gl.createQuery(),mv:moving>0};gl.beginQuery(tq.TIME_ELAPSED_EXT,qs.q);f();gl.endQuery(tq.TIME_ELAPSED_EXT)}
+function poll(){if(!qs||!gl.getQueryParameter(qs.q,gl.QUERY_RESULT_AVAILABLE))return;const ms=gl.getQueryParameter(qs.q,gl.QUERY_RESULT)/1e6;if(!gl.getParameter(tq.GPU_DISJOINT_EXT)&&ms>0)adapt(ms,qs.mv);gl.deleteQuery(qs.q);qs=null}
+function loop(t){requestAnimationFrame(loop);const gap=t-last,dt=Math.min(.05,gap/1000||.016);last=t;frameGap=gap;const was=moving;step(dt);if(need){need=false;moving=6}else if(moving>0)moving--;
+  if(moving===0&&was===1){if(dist()>.3)focusCenter();S.frame=0}
+  if(!tq&&S.frame&&gap<200)adapt(gap>21?gap:gap>18?11:9,moving>0);
+  if(S.frame<220){timed(draw)}ui.update(S,dist(),M)}
 (async()=>{try{
   G=new GL(cv);gl=G.gl;tq=gl.getExtension('EXT_disjoint_timer_query_webgl2');ui=new UI({S,dive,home,goScale,flyTo,touch,target,dist,spot});
-  ADD=G.prog(FULLVS,`in vec2 uv;uniform sampler2D uA,uM,uPrev,uG;uniform float uMi,uK,uKG;uniform vec2 uQ;out vec4 o;void main(){vec3 a=uMi<1.?texture(uA,min(uv*uQ,uQ-.5/vec2(textureSize(uA,0)))).rgb:vec3(0),m=uMi>0.?texture(uM,uv).rgb*mix(vec3(1.),texelFetch(uG,ivec2(0),0).rgb,uKG):vec3(0);vec3 c=min(mix(a,m,uMi),vec3(24.));if(any(isnan(c)))c=vec3(0);o=vec4(uK>=1.?c:mix(texture(uPrev,uv).rgb,c,uK),1.);}`,'add');
+  ADD=G.prog(FULLVS,ADDFS,'add');
   FIN=G.prog(FULLVS,FINFS,'final');W=new World();M=new Micro(G);ui.progress(.15);await W.load(G,p=>ui.progress(.15+p*.8));resize();start();S.focus=2.5;draw();
-  window.dz={spot,get quality(){return quality},set quality(v){quality=v},get gpu(){return ema},set moving(v){moving=v},S,W,M,G,draw,dist,setDist,target,pick,touch,step,resize,basis,cam,frames(n){for(let i=0;i<n;i++)draw();gl.finish();return S.frame}};if(location.search==='?debug')await import('./debug.js');ui.ready();last=performance.now();requestAnimationFrame(loop)}catch(e){console.error(e);ui?ui.fail(e.message):document.body.append(e.message)}})();
+  window.dz={spot,get quality(){return quality},set quality(v){quality=v},get gpu(){return ema},get rest(){return rest},set rest(v){rest=v},get moving(){return moving},set moving(v){moving=v},S,W,M,G,draw,dist,setDist,target,pick,touch,step,resize,basis,cam,frames(n){for(let i=0;i<n;i++)draw();gl.finish();return S.frame}};if(location.search==='?debug')await import('./debug.js');ui.ready();last=performance.now();requestAnimationFrame(loop)}catch(e){console.error(e);ui?ui.fail(e.message):document.body.append(e.message)}})();
