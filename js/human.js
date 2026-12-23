@@ -1,5 +1,6 @@
 // Turns the compact posed figure into smooth surfaces.
 import {V} from './gl.js';
+import {ER,CORNEA} from './surface.js';
 export async function loadHuman(){const b=await(await fetch('data/human.bin')).arrayBuffer(),n=new DataView(b).getUint32(0,true),h=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n))),o=4+n,parts={};
   for(const k in h.parts){const{v,q}=h.parts[k];parts[k]={p:new Float32Array(b.slice(o+v[0],o+v[0]+v[1]*24)),q:Uint32Array.from(new Uint16Array(b.slice(o+q[0],o+q[0]+q[1]*8)))}}return{parts,J:h.joints}}
 // Catmull-Clark. Vertices are S floats wide: posed position, resting position, extras.
@@ -28,6 +29,9 @@ export function build(H,R){
   const J=H.J,hr=J.head.R,hp=J.head.p,h0=J.head.r,rot=v=>[0,1,2].map(i=>hr[i*3]*v[0]+hr[i*3+1]*v[1]+hr[i*3+2]*v[2]),toW=p=>V.add(hp,rot(V.sub(p,h0)));
   const out={toW,rot,head:hr},M={};
   for(const k of['body','eyeL','eyeR','tights','skirt']){let m=H.parts[k];for(let i=0;i<(k==='skirt'?3:2);i++)m=subdivide(m);M[k]=m}
+  out.eyes=['eyeL','eyeR'].map((k,i)=>{const s=i?-1:1,C=[EYE[0]*s,EYE[1],EYE[2]],c=toW(C),Z=V.norm(V.sub([.40,1.49,2.3],c)),up=rot([0,1,0]),X=V.norm(V.cross(up,Z)),Y=V.cross(Z,X),p=M[k].p,[zc,rc]=CORNEA;
+    for(let j=0;j<p.length;j+=6){const d=V.norm(V.sub([p[j],p[j+1],p[j+2]],c)),dz=V.dot(d,Z);let l=ER;{const b=zc*dz,h=b*b-zc*zc+rc*rc;if(h>0&&dz>.8)l=Math.max(l,b+Math.sqrt(h))}l*=1e-3;for(let a=0;a<3;a++)p[j+a]=c[a]+d[a]*l;const r=[0,1,2].map(a=>hr[a]*d[0]+hr[3+a]*d[1]+hr[6+a]*d[2]);for(let a=0;a<3;a++)p[j+3+a]=C[a]+r[a]*l}
+    return{c,X,Y,Z}});
   // Cloth: ease, gathers at the waist, elbow creases, hanging folds.
   const ns=a=>Math.sin(a)*.6+Math.sin(a*2.3+1.7)*.4;
   {const m=M.tights,n=normals(m.p,m.q,6);for(let i=0;i<n.length/3;i++){const j=i*6,x=m.p[j+3],y=m.p[j+4],z=m.p[j+5],a=Math.abs(x),arm=sm(.17,.21,a),th=Math.atan2(x,z);
@@ -45,28 +49,31 @@ export function build(H,R){
   {const L=H.parts.lash.p;for(const sd of[1,-1])for(const up of[1,0]){const bins=[...Array(9)].map(()=>null);for(let i=0;i<L.length;i+=6){const p=[L[i+3],L[i+4],L[i+5]];if(p[0]*sd<0)continue;const c=V.sub(p,[EYE[0]*sd,EYE[1],EYE[2]]),d=V.len(c);if((c[1]>.0008)!==!!up)continue;const b=Math.floor((Math.abs(p[0])-.0165)/.027*9);if(b<0||b>8)continue;if(!bins[b]||d<bins[b][3])bins[b]=[...p,d]}
       const pts=bins.filter(Boolean);if(pts.length<4)continue;out.lids=(out.lids||0)+1;const n=up?165:75;for(let i=0;i<n;i++){const u=(i+R()*.9)/n,f=u*(pts.length-1),a=Math.min(pts.length-2,Math.floor(f)),q=V.mix(pts[a],pts[a+1],f-a),o=(Math.abs(q[0])-.0165)/.027,e=V.norm(V.sub(q,[EYE[0]*sd,EYE[1],EYE[2]])),root=V.add([EYE[0]*sd,EYE[1],EYE[2]],V.mul(e,.0172+.0004*R()));
         hair(root,[sd*(o-.42)*1.1+(R()-.5)*.22,up?-.05+.1*R():-.42,1],(up?.0088:.0052)*(.55+.6*o)*(.75+.4*R()),up?.00012:.00007,[sd*(o-.4)*.25,up?1.05:-.12,-.25],.0+.2*R())}}}
-  for(const sd of[1,-1])for(let i=0;i<780;i++){const u=Math.pow(R(),.9),x=.0128+.0375*u,mid=1.5800+.0060*Math.sin(Math.min(1,u*1.25)*1.5708)-.0062*sm(.60,1,u),th=(.0044*(1-u*.66))*(.55+.45*sm(0,.1,u)),v=(R()+R()-1),f=front(x*sd,mid+v*th);const up=sm(.35,0,u);
-    hair(f.p,V.add([sd*(1-up*.75),.18+up*1.0-v*.55-.42*sm(.5,1,u),0],V.mul(f.n,.42)),(.0052+.0042*R())*(1-.35*u),.00008,V.mul([sd*.25,-.22,-.55],1),.45+.5*R())}
+  for(const sd of[1,-1])for(let i=0;i<1150;i++){const u=Math.pow(R(),.9),x=.0128+.0375*u,mid=1.5800+.0060*Math.sin(Math.min(1,u*1.25)*1.5708)-.0062*sm(.60,1,u),th=(.0047*(1-u*.66))*(.55+.45*sm(0,.1,u)),v=(R()+R()-1),f=front(x*sd,mid+v*th);const up=sm(.35,0,u);
+    hair(f.p,V.add([sd*(1-up*.75)+(R()-.5)*.35,.18+up*1.0-v*.55-.42*sm(.5,1,u)+(R()-.5)*.35,0],V.mul(f.n,.42)),(.0042+.0058*R())*(1-.35*u),.000062*(.7+.6*R()),V.mul([sd*(.05+.4*R()),-.22,-.55],1),.38+.6*R())}
+  for(let i=0;i<1500;i++){const x=(R()+R()-1)*.072,a=Math.abs(x),yl=1.634-.0015*Math.sin(a*160)-(a>.045?(a-.045)*1.25:0)+(R()-.62)*.010,f=front(x,yl);if(f.p[2]<.05)continue;const s=x>.013?1:-1;hair(f.p,V.add(V.mul(f.n,.28),[s*(.55+.5*R()),.75-a*9+.4*(R()-.5),-.35]),.012+.020*R()*R(),.000045,[s*.35,-.35,-.45],.75+.25*R())}
   // Peach fuzz, visible only in close-ups against the light.
-  for(let i=0;i<5200;i++){const k=headV[Math.floor(R()*headV.length)],y=B.p[k*6+4],z=B.p[k*6+5],x=B.p[k*6+3];if(y>1.63||z<.02||(Math.abs(x)<.05&&Math.abs(y-1.57)<.012)||(Math.abs(x)<.03&&Math.abs(y-1.503)<.012))continue;const n=[rn[k*3],rn[k*3+1],rn[k*3+2]];hair([x+(R()-.5)*.002,y+(R()-.5)*.002,z],V.add(n,[Math.sign(x)*.5,-1.1,-.3]),.0010+.0011*R(),.000018,[0,-.5,0],1.6)}
+  for(let i=0;i<5200;i++){const k=headV[Math.floor(R()*headV.length)],y=B.p[k*6+4],z=B.p[k*6+5],x=B.p[k*6+3];if(y>1.63||z<.02||Math.hypot(Math.abs(x)-EYE[0],(y-EYE[1])*1.3)<.024||(Math.abs(x)<.05&&Math.abs(y-1.57)<.012)||(Math.abs(x)<.03&&Math.abs(y-1.503)<.012))continue;const n=[rn[k*3],rn[k*3+1],rn[k*3+2]];hair([x+(R()-.5)*.002,y+(R()-.5)*.002,z],V.add(n,[Math.sign(x)*.5,-1.1,-.3]),.0010+.0011*R(),.000018,[0,-.5,0],1.6)}
   out.fur=new Float32Array(fur);
   // ---- long hair: guide locks fall under gravity and slide over head, neck and shoulders
-  const line=[[-.09,1.488],[-.05,1.492],[-.02,1.512],[.004,1.545],[.03,1.588],[.05,1.585],[.066,1.578],[.082,1.603],[.10,1.623],[.115,1.634],[.130,1.641],[.2,1.9]],hl=z=>{for(let i=1;i<line.length;i++)if(z<line[i][0]){const[a,b]=[line[i-1],line[i]];return a[1]+(b[1]-a[1])*Math.max(0,(z-a[0])/(b[0]-a[0]))}return 9};out.hl=hl;
+  const line=[[-.09,1.488],[-.05,1.492],[-.02,1.512],[.004,1.545],[.03,1.588],[.05,1.585],[.066,1.578],[.082,1.603],[.10,1.623],[.115,1.630],[.130,1.634],[.2,1.9]],hl=z=>{for(let i=1;i<line.length;i++)if(z<line[i][0]){const[a,b]=[line[i-1],line[i]];return a[1]+(b[1]-a[1])*Math.max(0,(z-a[0])/(b[0]-a[0]))}return 9};out.hl=hl;
   const pool=headV.filter(i=>{const x=B.p[i*6+3],y=B.p[i*6+4],z=B.p[i*6+5];return y>hl(z)+.001&&!(Math.abs(x)>.0735&&y<1.592&&z<.05&&z>-.02)});
   const roots=[],grid=new Map(),gk=(p)=>p.map(v=>Math.floor(v/.0052)).join();for(let t=0;t<26000&&roots.length<1700;t++){const i=pool[Math.floor(R()*pool.length)],p=[B.p[i*6+3],B.p[i*6+4],B.p[i*6+5]],k=gk(p);if(grid.has(k))continue;grid.set(k,1);roots.push([p,[rn[i*3],rn[i*3+1],rn[i*3+2]],[B.p[i*6],B.p[i*6+1],B.p[i*6+2]]])}
-  const G=new Float32Array(NP*roots.length*4),part=.014,iv=v=>[0,1,2].map(i=>hr[i]*v[0]+hr[3+i]*v[1]+hr[6+i]*v[2]);
-  roots.forEach(([r,n,w],g)=>{const s=r[0]>part?1:-1,dp=Math.abs(r[0]-part),fr=sm(.02,.10,r[2]),top=sm(1.585,1.655,r[1]),L=(.41+.10*R())*(1-.10*fr)+.10*top,lift=.005+.013*R()*(.45+.55*top);
+  const G=new Float32Array(NP*roots.length*4),part0=.013,iv=v=>[0,1,2].map(i=>hr[i]*v[0]+hr[3+i]*v[1]+hr[6+i]*v[2]);
+  roots.forEach(([r,n,w],g)=>{const part=part0+.0045*Math.sin(r[2]*95)+.0035*(R()-.5),s=r[0]>part?1:-1,dp=Math.abs(r[0]-part),fr=sm(.02,.10,r[2]),top=sm(1.585,1.655,r[1]),L=(.41+.10*R())*(1-.10*fr)+.10*top,lift=.0035+.009*R()*(.45+.55*top);
     const bk=sm(.075,.015,r[2]);const wv=rot([(s*(.80+.45*top))*(1-bk)+bk*(r[0]/.075)*.55,-.10-.35*bk,-.70*(1-.35*fr)]);let p=w.slice(),d=V.norm(V.add(V.mul(rot(n),.30),V.mul(wv,.9)));const ds=L/(NP-1)/3,front=fr>.45||R()<.22;
     for(let i=0;i<NP;i++){G.set([p[0],p[1],p[2],lift],(g*NP+i)*4);for(let q=0;q<3;q++){const t=(i+q/3)/(NP-1),o=p;const comb=Math.exp(-t*12.);let want=V.add([0,-1,0],V.mul(wv,1.5*comb));const h=near.at(p);if(h&&h.d<.03&&h.n[1]>.25&&p[1]<1.42)want=V.add(want,[0,0,(front?.9:-1.0)*h.n[1]]);
         d=V.norm(V.add(V.mul(d,.72),V.mul(V.norm(want),.28)));p=V.add(p,V.mul(d,ds));
-        for(let e=0;e<2;e++){const c=near.at(p);if(!c)break;const m=(p[1]<1.40?.004+.016*((g*.618)%1):lift*sm(0,.10,t)+.0015);if(c.d<m&&c.d>-.05)p=V.add(p,V.mul(c.n,(m-c.d)*.9))}
+        for(let e=0;e<2;e++){const c=near.at(p);if(!c)break;const m=(p[1]<1.40?.003+.011*((g*.618)%1):lift*sm(0,.10,t)+.0015);if(c.d<m&&c.d>-.05)p=V.add(p,V.mul(c.n,(m-c.d)*.9))}
         const l=V.add(h0,iv(V.sub(p,hp)));if(l[2]>.045&&l[1]<1.62&&l[1]>1.43){const lim=.054+.012*sm(1.60,1.52,l[1]);const a=Math.abs(l[0]);if(a<lim){l[0]=s*(a+(lim-a)*.45);p=toW(l)}}
         const mv=V.sub(p,o),ml=V.len(mv);if(ml>1e-6)d=V.norm(V.add(V.mul(d,.35),V.mul(mv,.65/ml)))}}});
   out.guides=G;out.ng=roots.length;
-  const N=out.nh=62000,a=new Float32Array(N*4),b=new Float32Array(N*4);for(let i=0;i<N;i++){const g=i%roots.length;a.set([g,R(),R(),R()],i*4);b.set([R()*6.2832,Math.sqrt(R()),.80+.24*R(),R()],i*4)}out.ha=a;out.hb=b;
+  const N=out.nh=84000,a=new Float32Array(N*4),b=new Float32Array(N*4);for(let i=0;i<N;i++){const g=i%roots.length;a.set([g,R(),R(),R()],i*4);b.set([R()*6.2832,Math.sqrt(R()),.80+.24*R(),R()],i*4)}out.ha=a;out.hb=b;
   // ---- flowers in her right hand
   const f1=J['finger2-3.R'].p,f2=J['finger5-3.R'].p,k1=J['finger3-1.R'].p,fist=V.mix(V.mix(f1,f2,.5),k1,.42),ax=V.norm(V.sub(J['finger2-3.R'].p,J['finger5-3.R'].p));out.fist=fist;out.axis=V.norm([ax[0]*.35+.10,Math.abs(ax[1])+.55,ax[2]*.35+.10]);
   const nearest=(P,t)=>{let b=1e9,k=0;for(let i=0;i<P.p.length;i+=6){const d=(P.p[i+3]-t[0])**2+(P.p[i+4]-t[1])**2+(P.p[i+5]-t[2])**2;if(d<b){b=d;k=i}}return[P.p[k],P.p[k+1],P.p[k+2]]};
-  const E=[EYE[0],EYE[1],EYE[2]];out.spots={skin:nearest(B,[.043,1.538,.13]),eye:toW(V.add(E,V.mul(V.norm([.18,-.06,1]),.0165))),dress:nearest(parts.tights,[.05,1.20,.13])};
+  {const nc=[],na=[],nd=[],a0=V.norm(V.sub(J['finger2-3.L'].e,J['finger2-1.L'].r)),ac=V.sub(J['finger5-1.L'].r,J['finger2-1.L'].r);let up=V.norm(V.cross(a0,ac));if(up[1]<0)up=V.mul(up,-1);
+    for(let i=1;i<6;i++){const f=J[`finger${i}-3.L`],a=V.norm(V.sub(f.e,f.r));let d=i===1?V.norm(V.add(V.mul(up,.45),[.35,.1,.8])):up;d=V.norm(V.sub(d,V.mul(a,V.dot(d,a))));let P=V.add(f.e,V.mul(a,-.0062)),b=-1;for(let q=0;q<B.p.length;q+=6){const w=V.sub([B.p[q+3],B.p[q+4],B.p[q+5]],P),h=V.dot(w,d),k=V.sub(w,V.mul(d,h));if(V.len(k)<.004&&h>b&&h<.014)b=h}nc.push(...V.add(P,V.mul(d,Math.max(b,.004))));na.push(...a);nd.push(...d)}out.nails={uNc:nc,uNa:na,uNd:nd}}
+  const E=[EYE[0],EYE[1],EYE[2]];out.spots={skin:nearest(B,[.043,1.538,.13]),eye:(e=>V.add(e.c,V.mul(V.add(V.mul(e.Z,14.6),V.add(V.mul(e.X,2.7),V.mul(e.Y,-1.7))),1e-3)))(out.eyes[0]),dress:nearest(parts.tights,[.05,1.20,.13])};
   {let b=1e9,k=null;for(let g=0;g<roots.length;g++){const o=(g*NP+16)*4,p=[G[o],G[o+1],G[o+2]],d=(p[0]-.09)**2+(p[1]-1.36)**2-p[2]*.02;if(p[2]>.03&&d<b){b=d;k=p}}out.spots.hair=k||[G[64],G[65],G[66]]}
   return out}

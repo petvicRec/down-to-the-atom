@@ -6,13 +6,11 @@ export function size(m){for(const[u,n]of UN)if(m>=u*.9995){const v=m/u;return(v>
 // Close-up starting points: where to stand, and what to look at.
 export class UI{
   constructor(a){this.a=a;this.lad=$('#ladder');this.marks=[[1,'person'],[1e-2,'fingertip'],[1e-4,'hair width'],[1e-5,'cell'],[1e-7,'virus'],[1e-9,'molecule'],[1e-10,'atom'],[1e-14,'nucleus']];
-    for(const[m,n]of this.marks){const e=document.createElement('button');e.type='button';e.innerHTML=`<span>${n}</span><i></i>`;e.style.top=this.y(m)*100+'%';e.setAttribute('aria-label',`Zoom to ${n} scale`);e.onclick=()=>a.goScale(m*({1:2,.01:.03,1e-4:4e-4,1e-5:4e-5,1e-7:4e-7,1e-9:4e-9,1e-10:3.5e-10,1e-14:9e-15}[m]||1));this.lad.append(e)}
+    for(const[m,n]of this.marks){const e=document.createElement('button');e.type='button';e.innerHTML=`<span>${n}</span><i></i>`;e.style.top=this.y(m)*100+'%';e.setAttribute('aria-label',`Zoom to ${n} scale`);e.onclick=()=>a.goScale({1:2,.01:.03,1e-4:4e-4,1e-5:4e-5,1e-7:4e-7,1e-9:4e-9,1e-10:3.5e-10,1e-14:9e-15}[m]);this.lad.append(e)}
     $('#light').oninput=e=>{a.S.light=+e.target.value;a.touch()};$('#home').onclick=()=>a.home();
     document.querySelectorAll('[data-spot]').forEach(b=>b.onclick=()=>this.spot(b.dataset.spot))}
   y(m){return clamp((.6-Math.log10(m))/15.4)}
-  spot(k){const{a}=this;const p=a.spots[k];const go=()=>{if(k==='leaf'){const c=[.9,.95,1.25];a.flyTo({c,y:-.15,p:-.62,d:.9,then:()=>a.dive([0,0])});return}
-      const c=V.add(p,k==='eye'?[.10,.05,.40]:[.10,.05,.62]),f=V.norm(V.sub(p,c));a.flyTo({c,y:Math.atan2(f[0],-f[2]),p:Math.asin(f[1]),d:V.len(V.sub(p,c)),then:()=>a.dive([0,0])})};
-    if(a.dist()<.3){a.S.zoom=0;a.S.dive={to:.55,then:go}}else go();this.used()}
+  spot(k){this.a.spot(k);this.used()}
   used(){if(!this.u){this.u=1;$('#hint').classList.add('gone')}}
   progress(p){$('#bar').style.transform=`scaleX(${p})`}
   ready(){document.body.classList.add('ready')}
