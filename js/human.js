@@ -32,6 +32,13 @@ export function build(H,R){
   out.eyes=['eyeL','eyeR'].map((k,i)=>{const s=i?-1:1,C=[EYE[0]*s,EYE[1],EYE[2]],c=toW(C),Z=V.norm(V.sub([.40,1.49,2.3],c)),up=rot([0,1,0]),X=V.norm(V.cross(up,Z)),Y=V.cross(Z,X),p=M[k].p,[zc,rc]=CORNEA;
     for(let j=0;j<p.length;j+=6){const d=V.norm(V.sub([p[j],p[j+1],p[j+2]],c)),dz=V.dot(d,Z);let l=ER;{const b=zc*dz,h=b*b-zc*zc+rc*rc;if(h>0&&dz>.8)l=Math.max(l,b+Math.sqrt(h))}l*=1e-3;for(let a=0;a<3;a++)p[j+a]=c[a]+d[a]*l;const r=[0,1,2].map(a=>hr[a]*d[0]+hr[3+a]*d[1]+hr[6+a]*d[2]);for(let a=0;a<3;a++)p[j+3+a]=C[a]+r[a]*l}
     return{c,X,Y,Z}});
+  // Lids ride over the eye: they follow the bulge of the cornea and keep a hair's breadth of distance.
+  const bulge=dz=>{const[zc,rc]=CORNEA,b=zc*dz,h=b*b-zc*zc+rc*rc;return h>0&&dz>.8?Math.max(0,b+Math.sqrt(h)-ER):0};
+  {const p=M.body.p;for(const e of out.eyes)for(let j=0;j<p.length;j+=6){const v=[p[j]-e.c[0],p[j+1]-e.c[1],p[j+2]-e.c[2]],l=V.len(v)*1e3;if(l>ER+9||l<ER-4)continue;const d=V.norm(v),dz=V.dot(d,e.Z);if(dz<.3)continue;let b=0;for(const o of[-.03,-.015,0,.015,.03])b=Math.max(b,bulge(Math.min(1,dz+o)));const q=(b+.30*sm(.3,.7,dz))*sm(ER-4,ER-1.5,l)*(1-sm(ER+2,ER+9,l))*1e-3;for(let a=0;a<3;a++)p[j+a]+=d[a]*q}}
+  // The visible edge of the lids, all the way round each eye: distance from the line of sight and depth, in 72 directions.
+  const RN=72,rims=out.eyes.map(e=>{const r=[...Array(RN)].map(()=>null),p=M.body.p;for(let j=0;j<p.length;j+=6){const v=[p[j]-e.c[0],p[j+1]-e.c[1],p[j+2]-e.c[2]],l=V.len(v)*1e3,z=V.dot(v,e.Z)*1e3;if(l>ER+4||z<6)continue;const x=V.dot(v,e.X)*1e3,y=V.dot(v,e.Y)*1e3,h=Math.hypot(x,y);if(l<ER+.25+bulge(z/l))continue;const k=Math.floor((Math.atan2(y,x)/6.28319+1)*RN)%RN;if(!r[k]||h<r[k][0])r[k]=[h,z]}
+    const f=k=>{for(let i=0;i<RN;i++)for(const s of[i,-i]){const q=r[(k+s+RN*2)%RN];if(q)return q}return[13,12]},g=r.map((_,k)=>f(k));return g.map((_,k)=>[0,1].map(i=>(g[(k+RN-1)%RN][i]+2*g[k][i]+g[(k+1)%RN][i])/4))});
+  const rim=(i,ph)=>{const x=((ph/6.28319+2)%1)*RN-.5,k=Math.floor(x),f=x-k,a=rims[i][(k+RN)%RN],b=rims[i][(k+1+RN)%RN];return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]};
   // Cloth: ease, gathers at the waist, elbow creases, hanging folds.
   const ns=a=>Math.sin(a)*.6+Math.sin(a*2.3+1.7)*.4;
   {const m=M.tights,n=normals(m.p,m.q,6);for(let i=0;i<n.length/3;i++){const j=i*6,x=m.p[j+3],y=m.p[j+4],z=m.p[j+5],a=Math.abs(x),arm=sm(.17,.21,a),th=Math.atan2(x,z);
@@ -46,9 +53,10 @@ export function build(H,R){
   const front=(x,y)=>{let b=1e9,k=0;for(const i of headV){if(rn[i*3+2]<.15)continue;const d=(B.p[i*6+3]-x)**2+(B.p[i*6+4]-y)**2-(B.p[i*6+5]>.09?0:-1e-4);if(d<b){b=d;k=i}}const n=[rn[k*3],rn[k*3+1],rn[k*3+2]],z=B.p[k*6+5]-(n[0]*(x-B.p[k*6+3])+n[1]*(y-B.p[k*6+4]))/n[2];return{p:[x,y,z],n}};out.front=front;
   // ---- lashes and brows: root(3) length | direction(3) width | bend(3) shade
   const fur=[],hair=(p,d,l,w,c,s)=>fur.push(...toW(p),l,...rot(V.norm(d)),w,...rot(c),s);
-  {const L=H.parts.lash.p;for(const sd of[1,-1])for(const up of[1,0]){const bins=[...Array(9)].map(()=>null);for(let i=0;i<L.length;i+=6){const p=[L[i+3],L[i+4],L[i+5]];if(p[0]*sd<0)continue;const c=V.sub(p,[EYE[0]*sd,EYE[1],EYE[2]]),d=V.len(c);if((c[1]>.0008)!==!!up)continue;const b=Math.floor((Math.abs(p[0])-.0165)/.027*9);if(b<0||b>8)continue;if(!bins[b]||d<bins[b][3])bins[b]=[...p,d]}
-      const pts=bins.filter(Boolean);if(pts.length<4)continue;out.lids=(out.lids||0)+1;const n=up?165:75;for(let i=0;i<n;i++){const u=(i+R()*.9)/n,f=u*(pts.length-1),a=Math.min(pts.length-2,Math.floor(f)),q=V.mix(pts[a],pts[a+1],f-a),o=(Math.abs(q[0])-.0165)/.027,e=V.norm(V.sub(q,[EYE[0]*sd,EYE[1],EYE[2]])),root=V.add([EYE[0]*sd,EYE[1],EYE[2]],V.mul(e,.0172+.0004*R()));
-        hair(root,[sd*(o-.42)*1.1+(R()-.5)*.22,up?-.05+.1*R():-.42,1],(up?.0088:.0052)*(.55+.6*o)*(.75+.4*R()),up?.00012:.00007,[sd*(o-.4)*.25,up?1.05:-.12,-.25],.0+.2*R())}}}
+  out.eyes.forEach((E,k)=>{const sd=k?-1:1;for(const up of[1,0]){const n=up?150:70;let gu=0,gn=0;for(let i=0;i<n;i++){const u=(i+R()*.9)/n;if(gn--<=0){gn=2+Math.floor(R()*4);gu=(i+gn*.5)/n}
+      const ca=(2*u-1)*.94,sa=Math.sqrt(1-ca*ca),ph=Math.atan2((up?1:-1)*4.6*sa,sd*13*ca),[h,z]=rim(k,ph),o=u,hh=(h+.12+.35*R()*R())*1e-3,root=V.add(E.c,V.add(V.mul(E.X,Math.cos(ph)*hh),V.add(V.mul(E.Y,Math.sin(ph)*hh),V.mul(E.Z,(z-.05)*1e-3))));
+      const d=V.norm(rot([sd*((o-.42)*1.1+(gu-u)*9*(up?1:.6))+(R()-.5)*.16,up?-.02+.12*R():-.46,1])),l=(up?.0092:.0050)*(.50+.62*o)*(.72+.45*R())*(.75+.25*sm(0,.12,u));
+      fur.push(...root,l,...d,(up?.000098:.000058)*(.8+.35*R()),...rot([sd*(o-.4)*.25,up?1.05:-.10,-.25]),.2*R())}}});
   for(const sd of[1,-1])for(let i=0;i<1150;i++){const u=Math.pow(R(),.9),x=.0128+.0375*u,mid=1.5800+.0060*Math.sin(Math.min(1,u*1.25)*1.5708)-.0062*sm(.60,1,u),th=(.0047*(1-u*.66))*(.55+.45*sm(0,.1,u)),v=(R()+R()-1),f=front(x*sd,mid+v*th);const up=sm(.35,0,u);
     hair(f.p,V.add([sd*(1-up*.75)+(R()-.5)*.35,.18+up*1.0-v*.55-.42*sm(.5,1,u)+(R()-.5)*.35,0],V.mul(f.n,.42)),(.0042+.0058*R())*(1-.35*u),.000062*(.7+.6*R()),V.mul([sd*(.05+.4*R()),-.22,-.55],1),.38+.6*R())}
   for(let i=0;i<1500;i++){const x=(R()+R()-1)*.072,a=Math.abs(x),yl=1.634-.0015*Math.sin(a*160)-(a>.045?(a-.045)*1.25:0)+(R()-.62)*.010,f=front(x,yl);if(f.p[2]<.05)continue;const s=x>.013?1:-1;hair(f.p,V.add(V.mul(f.n,.28),[s*(.55+.5*R()),.75-a*9+.4*(R()-.5),-.35]),.012+.020*R()*R(),.000045,[s*.35,-.35,-.45],.75+.25*R())}
