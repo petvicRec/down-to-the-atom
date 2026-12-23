@@ -7,7 +7,8 @@ float skinH(vec3 r,vec2 k){vec3 w=r+.13*vec3(n3(r*1.9),n3(r*1.9+5.),n3(r*1.9+9.)
   vec3 c=vor3(r*.92+11.);float po=exp(-c.x*c.x*52.)*step(.30,c.z);float h=.015*A+.013*B*(.4+.6*A)+.034*n3(r*.8)+.012*n3(r*2.7+3.)-.085*po*k.y+.0042*n3(r*11.)+.0013*n3(r*46.);
   if(k.x>.01){float l=n3(vec3(r.x*1.9+2.*n3(r*.35),r.y*.22,r.z*1.2));float m=n3(vec3(r.x*4.3,r.y*.5,r.z*3.));h=mix(h,.16*sqrt(abs(l*2.-1.))+.05*m+.004*n3(r*14.),k.x);}return h;}
 // Freckles: 0 none, 1 darkest. m = how freckled this patch is.
-float freck(vec3 r,float m){float o=0.;vec3 w=r+.55*vec3(n3(r*1.3)-.5,n3(r*1.3+4.)-.5,n3(r*1.3+8.)-.5);for(int i=0;i<3;i++){float s=i==0?.21:i==1?.42:.80;vec3 f=vor3(w*s+float(i)*17.);float z=fract(f.z*7.13),on=smoothstep(1.-m*(i==0?.24:i==1?.42:.52),1.02-m*(i==0?.20:i==1?.36:.44),f.z);float R=.16+.24*z;o=max(o,on*smoothstep(R,R*.30,f.x)*(.35+.60*fract(z*5.7))*(i==2?.62:1.));}return o;}
+int FQ=4;// how many sizes of freckle are worth working out at this distance
+float freck(vec3 r,float m){float o=0.;if(m<.02)return o;vec3 w=r+.55*vec3(n3(r*1.3)-.5,n3(r*1.3+4.)-.5,n3(r*1.3+8.)-.5);for(int i=0;i<FQ;i++){float s=i==0?.21:i==1?.42:i==2?.80:1.15;vec3 f=vor3(w*s+float(i)*17.);float z=fract(f.z*7.13),on=smoothstep(1.-m*(i==0?.27:i==1?.56:.66),1.02-m*(i==0?.23:i==1?.50:.58),f.z);float R=.16+.24*z;o=max(o,on*smoothstep(R,R*.30,f.x)*(.35+.60*fract(z*5.7))*(i==0?.70:i>1?.80:1.));}return o;}
 // Plain weave, 0.3 mm yarns: height of the top yarn.
 const float YARN=.30;
 // Height of the top yarn, and which way it runs (0 or 1).
