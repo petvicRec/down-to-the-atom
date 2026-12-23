@@ -11,8 +11,12 @@ float freck(vec3 r,float m){float o=0.;vec3 w=r+.55*vec3(n3(r*1.3)-.5,n3(r*1.3+4
 // Plain weave, 0.3 mm yarns: height of the top yarn.
 const float YARN=.30;
 float weaveH(vec2 p){vec2 q=p/YARN;q+=.10*vec2(n2(p.yx*2.),n2(p*2.+4.));float b=-1.;for(int k=0;k<4;k++){vec2 c=floor(q)+vec2(k&1,k>>1);float R=.118*(.9+.2*h11(c.x+.5));float e=(q.x-c.x)*YARN,y=.075*cos(3.14159*(q.y+c.x));if(abs(e)<R)b=max(b,y+sqrt(R*R-e*e)*.8);R=.118*(.9+.2*h11(c.y+40.5));e=(q.y-c.y)*YARN;y=-.075*cos(3.14159*(q.x+c.y));if(abs(e)<R)b=max(b,y+sqrt(R*R-e*e)*.8);}return max(b,-.10);}
-// Printed dots. k.x = 0 bodice, 1 sleeve, 2 skirt.
-float dots(vec2 p,float k,float aa){float C=(k>1.5?.1719:k>.5?.0446:.1337)*6283.18,N=floor(C/12.5+.5),S=C/N;vec2 u=p/S;u.x+=.5*mod(floor(u.y),2.);vec2 id=floor(u),f=fract(u)-.5;id.x=mod(id.x,N);id+=k*50.;vec2 j=(h22(id)-.5)*.34;float R=.150+.05*h21(id+3.),an=atan(f.y-j.y,f.x-j.x);float d=length(f-j)*(1.+.10*sin(an*3.+h21(id)*6.))+.012*(n2(p*2.6)-.5);aa=max(aa/S,.012);return mix(smoothstep(R+aa,R-aa,d),.085,smoothstep(.3,.9,aa));}
+// Cotton printed with scattered small flowers. p in mm on the flat cloth, k tells bodice (0) from skirt (2).
+vec3 dye(vec2 p,float k,float aa){vec3 c=vec3(.66,.615,.535);p+=k*317.;vec2 g=floor(p/17.);aa=max(aa,.05);
+  vec2 sd=step(.5,fract(p/17.))*2.-1.;for(int i=0;i<4;i++){vec2 id=g+vec2(i&1,i>>1)*sd,h=h22(id+7.);float r=h21(id+3.),r2=h21(id+19.);if(r2>.80)continue;vec2 d=p-(id+.5+(h-.5)*.62)*17.;float sz=mix(2.1,4.3,r*r),an=r*6.28,cs=cos(an),sn=sin(an);d=mat2(cs,sn,-sn,cs)*d;float l=length(d);if(l>sz*3.2)continue;
+    vec2 e=d-vec2(sz*1.35,-sz*.3);float lf=min(length(vec2(e.x*.62+e.y*.2,e.y*1.7)),length(vec2((d.x+sz*1.1)*.7,(d.y+sz*.7)*1.8)))-sz*.42;c=mix(c,vec3(.185,.270,.150),smoothstep(aa,-aa,lf)*step(.35,r2)*.85);
+    float th=atan(d.y,d.x),pet=l-sz*(.66+.34*abs(cos(th*2.5))+.05*n2(p*.9));vec3 b=r>.62?vec3(.150,.225,.470):r>.30?vec3(.62,.235,.165):vec3(.70,.45,.13);c=mix(c,b*(.85+.35*smoothstep(0.,sz,l)),smoothstep(aa,-aa,pet)*.92);c=mix(c,r>.62?vec3(.75,.58,.22):vec3(.42,.16,.08),smoothstep(aa,-aa,l-sz*.24));}
+  return c;}
 vec3 vorZ(vec2 p){p+=.5;vec2 i=floor(p),f=fract(p);float a=9.,b=9.,id=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),c=i+g;vec2 o=dot(c,c)<.5?vec2(.5):.12+.76*h22(c+3.);vec2 r=g+o-f;float d=dot(r,r);if(d<a){b=a;a=d;id=h21(c+7.);}else b=min(b,d);}return vec3(sqrt(a),sqrt(b),id);}
 // Petal and leaf colour around the point being zoomed into; p.y runs along the petal. m fades the cells in.
 vec3 petalC(vec2 p,float m){float ve=abs(fract(p.x*.9+.06*sin(p.y*.8)+.5)-.5)/.9;vec3 c=mix(vec3(1.),vec3(.74,.60,.88),exp(-ve*ve*700.)*.8)*(.93+.14*fbm(p*vec2(3.,.5)));if(m>0.){vec3 w=vorZ(p*32.258);c*=mix(1.,(.80+.34*w.z)*(1.18-.55*w.x),m);}return c;}

@@ -3,14 +3,14 @@ import {World} from './world.js';
 import {Micro} from './micro.js';
 import {UI} from './ui.js';
 const $=q=>document.querySelector(q),cv=$('#view');
-const HOME=innerWidth<innerHeight?{cam:[.40,1.42,2.75],yaw:-.15,pitch:-.10}:{cam:[.40,1.46,2.12],yaw:-.115,pitch:-.085};
+const HOME=innerWidth<innerHeight?{cam:[-0.72, 0.95, 1.5],yaw:0.2001,pitch:-0.49}:{cam:[-0.6, 0.6, 1.28],yaw:0.285,pitch:-0.2671};
 // rel = camera minus target, kept separately in double precision so 1e-15 m still means something.
-const S={P:[.03,1.38,.05],rel:null,yaw:HOME.yaw,pitch:HOME.pitch,fov:.62,light:.74,hit:null,vel:[0,0,0],spin:[0,0],zoom:0,keys:new Set(),frame:0,micro:null,pan:[0,0],dive:null,focus:2.5,auto:true};
+const S={P:[-.1,.2,.05],rel:null,yaw:HOME.yaw,pitch:HOME.pitch,fov:.62,light:.74,hit:null,vel:[0,0,0],spin:[0,0],zoom:0,keys:new Set(),frame:0,micro:null,pan:[0,0],dive:null,focus:2.5,auto:true};
 S.rel=V.sub(HOME.cam,S.P);
 const MIND=2.2e-15,cam=()=>V.add(S.P,S.rel),dist=()=>V.len(S.rel);
 export const basis=(y=S.yaw,p=S.pitch)=>{const cy=Math.cos(y),sy=Math.sin(y),cp=Math.cos(p),sp=Math.sin(p),f=[sy*cp,sp,-cy*cp],r=[cy,0,sy];return{f,r,u:V.cross(r,f)}};
 const aim=f=>[Math.atan2(f[0],-f[2]),Math.asin(clamp(f[1],-1,1))];
-const light=()=>{const k=S.light,az=2.22-.25*(1-k),el=.40+.30*(1-k);return{k,dir:V.norm([Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)]),sun:V.mul([3.7,2.75,1.75],k),sky:V.mix([.80,.85,.93],[.56,.61,.72],k),gnd:[.16,.17,.10],soft:1-k*.85}};
+const light=()=>{const k=S.light,az=-2.30+.25*(1-k),el=.62+.30*(1-k);return{k,dir:V.norm([Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)]),sun:V.mul([3.45,2.65,1.80],k),sky:V.mix([.80,.85,.93],[.56,.61,.72],k),gnd:[.16,.17,.10],soft:1-k*.85}};
 let G,gl,W,M,ui,FIN,ADD,T={},size=[0,0],scale=1,dirty=true,last=0,ema=16,moving=0,need=true;
 const R=rng(5),halton=(i,b)=>{let f=1,r=0;while(i>0){f/=b;r+=f*(i%b);i=Math.floor(i/b)}return r};
 const FINFS=`in vec2 uv;uniform sampler2D uT;uniform float uN,uV,uSeed,uSh;uniform vec2 uPxl;out vec4 o;
@@ -55,8 +55,8 @@ function draw(){const[W0,H0]=size,mv=moving>0,n=S.frame,L=light(),d=dist(),C=cam
   const moved=hist?V.len(V.sub(C,hist.C)):9,reuse=!!hist&&mi===0&&moved<.25*Math.max(.05,d)&&V.dot(B.f,hist.B.f)>.8;
   if(!n&&!mv)h0=reuse?8:0;
   if(mi<1){const fd=S.focus,ap=mv?0:Math.min(.0016,fd*.006),bx=Math.cos(la*2.3)*Math.sqrt(halton(n%512+1,11))*ap,by=Math.sin(la*2.3)*Math.sqrt(halton(n%512+1,11))*ap;
-    const cl=V.add(C,V.add(V.mul(B.r,bx),V.mul(B.u,by)));if((mv?tick%4===1:!n||n%2===0)||!W.svp){const k=smooth(1.1,2.1,d),c=V.mix(S.P,[C[0]*.45,.75,C[2]*.45+.2],S.hit||d<1.2?k:1);W.shadows(C,{c,r:Math.max(.10,Math.min(d*.95,1.1)*(1-k)+3.4*k)},L,jd)}
-    W.draw(T.ms.f,w,h,cl,B,S.fov,near,{...L,dir:jd,mv,lod:clamp(1.32-.27*d,.42,1)},{x:2*jx/w,y:2*jy/h,sx:-bx/fd,sy:-by/fd},S.micro?{uRef:refr(),uTw:S.hit?smooth(.24,.09,d):0,uTm:S.micro.mat,uTc:V.sub(cl,S.P),uTt:S.micro.t,uTb:S.micro.b,uTn:S.micro.n,uTa:S.micro.ta,uTk:S.micro.tk}:{uRef:1,uTw:0});
+    const cl=V.add(C,V.add(V.mul(B.r,bx),V.mul(B.u,by)));if((mv?tick%4===1:!n||n%2===0)||!W.svp){const k=smooth(1.1,2.1,d),c=V.mix(S.P,[C[0]*.45,.35,C[2]*.45],S.hit||d<1.2?k:1);W.shadows(C,{c,r:Math.max(.10,Math.min(d*.95,1.1)*(1-k)+3.4*k)},L,jd)}
+    W.draw(T.ms.f,w,h,cl,B,S.fov,near,{...L,dir:jd,mv,lod:clamp((mv?1.02:1.32)-.27*d,.42,1)},{x:2*jx/w,y:2*jy/h,sx:-bx/fd,sy:-by/fd},S.micro?{uRef:refr(),uTw:S.hit?smooth(.24,.09,d):0,uTm:S.micro.mat,uTc:V.sub(cl,S.P),uTt:S.micro.t,uTb:S.micro.b,uTn:S.micro.n,uTa:S.micro.ta,uTk:S.micro.tk}:{uRef:1,uTw:0});
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER,T.ms.f);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,T.a.f);gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST)}
   if(mi>0){M.draw(T.m,{w:T.m.w,h:T.m.h,S,d,B,fov:S.fov,light:L,jd,n,jx,jy,la,lr,moving:mv,mi,ref:refr()});if(mi<1)M.match(0,T.a.t[0],T.m.t[0],Q)}
   gl.disable(gl.DEPTH_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,T.c.f);gl.viewport(0,0,W0,H0);
@@ -71,11 +71,11 @@ function pickRay(c,B,d,o){const L=light();if(!W.svp)W.shadows(cam(),{c:[0,.8,0],
 const pick=(nx,ny)=>pickRay(cam(),basis(),ray(nx,ny),{ref:refr()});
 // A second look from very near fixes the point to a hair's breadth, and tells which way strands and petals run.
 function sharpen(h,from,B){const u=V.norm(V.sub(from,h.p)),plant=h.mat>3&&h.mat<6;let q=h,mat=h.mat;
-  if(mat===6){const e=W.she.h.eyes[h.p[0]>W.she.h.eyes[0].c[0]-.03?0:1],v=V.sub(h.p,e.c),x=V.dot(v,e.X),y=V.dot(v,e.Y),r=Math.hypot(x,y),lo=.00205;if(h.q[3]>.5&&r<lo){const k=r>1e-6?lo/r:0;h.p=V.add(e.c,V.add(V.mul(e.Z,V.dot(e.Z,v)<.0135?.0146:V.dot(e.Z,v)),V.add(V.mul(e.X,k?x*k:lo),V.mul(e.Y,y*k))))}}
+  if(mat===6){const E=W.she.h.eyes,e=E[V.len(V.sub(h.p,E[0].c))<V.len(V.sub(h.p,E[1].c))?0:1],v=V.sub(h.p,e.c),x=V.dot(v,e.X),y=V.dot(v,e.Y),r=Math.hypot(x,y),lo=.00205;if(h.q[3]>.5&&r<lo){const k=r>1e-6?lo/r:0;h.p=V.add(e.c,V.add(V.mul(e.Z,V.dot(e.Z,v)<.0135?.0146:V.dot(e.Z,v)),V.add(V.mul(e.X,k?x*k:lo),V.mul(e.Y,y*k))))}}
   for(const s of[.03,.012]){const c=V.add(q.p,V.mul(u,s)),r=pickRay(c,B,V.mul(u,-1),{near:.0006,ref:0,want:mat,only:plant?'plants':'she'})||(plant?pickRay(c,B,V.mul(u,-1),{near:.0006,want:mat,only:'she'}):null);if(!r||r.mat!==mat||V.len(V.sub(r.p,q.p))>.02)break;q=r}return q}
 function lock(h){const C=cam();S.P=h.p;S.rel=V.sub(C,h.p);S.hit=h;S.pan=[0,0];S.micro=M.frame(h,W.she.h.eyes);S.focus=Math.max(.0001,-V.dot(S.rel,basis().f));M.prepare(S.micro.mat)}
 function target(nx,ny){const h=pick(nx,ny);if(!h)return false;lock(sharpen(h,cam(),basis()));return true}
-function focusCenter(){const h=pick(0,0);let f=h?clamp(h.d,.05,60):12;const C=cam(),B=basis(),v=V.sub([.02,1.45,.03],C),z=V.dot(v,B.f),t=Math.tan(S.fov/2);if(z>.3&&z<8&&f>z&&Math.abs(V.dot(v,B.u))<z*t*1.1&&Math.abs(V.dot(v,B.r))<z*t*size[0]/size[1]*.95)f=z;if(Math.abs(f-S.focus)/f>.01){S.focus=f}}
+function focusCenter(){const h=pick(0,0);let f=h?clamp(h.d,.05,60):12;const C=cam(),B=basis(),v=V.sub(W.she.h.toW([0,1.54,.10]),C),z=V.dot(v,B.f),t=Math.tan(S.fov/2);if(z>.3&&z<8&&f>z&&Math.abs(V.dot(v,B.u))<z*t*1.1&&Math.abs(V.dot(v,B.r))<z*t*size[0]/size[1]*.95)f=z;if(Math.abs(f-S.focus)/f>.01){S.focus=f}}
 let ptr=[0,0],lastPick=0,drag=null,pinch=0;
 const ndc=e=>{const b=cv.getBoundingClientRect();return[(e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2]};
 function zoomBy(z,at){S.fly=S.glide=null;if(z<0&&dist()>1.4&&!S.hit){S.vel=V.add(S.vel,V.mul(basis().f,z*9));return}if(dist()>.07&&z>0){const now=performance.now();if(!S.hit||now-lastPick>220||S.stale){if(!target(...at)){S.hit=null;const B=basis(),t=Math.tan(S.fov/2),d=V.norm(V.add(B.f,V.add(V.mul(B.r,at[0]*t*size[0]/size[1]),V.mul(B.u,at[1]*t))));S.vel=V.add(S.vel,V.mul(d,z*9));return}S.stale=false}lastPick=now}S.zoom+=z}
@@ -94,11 +94,11 @@ function start(){
 }
 export function dive(at){if(dist()>.07&&!target(...at))return;S.zoom=0;S.dive={to:MIND};ui.used()}
 // One unbroken move from wherever you stand: turn to face the spot while approaching it, and keep going.
-const OFF={eye:[.10,.02,.40],leaf:null},MAT={skin:1,hair:2,dress:3,petal:4,leaf:5,eye:6};
+const OFF={eye:.40,hair:.45},MAT={skin:1,hair:2,dress:3,petal:4,leaf:5,eye:6};
 export function spot(k){S.zoom=0;S.fly=S.glide=null;if(dist()<.3){S.dive={to:.75,then:()=>spot(k)};return}
-  let c,f;if(k==='leaf'){c=[1.066,.88,.639];f=V.norm(V.sub([1.1092,.535,.3298],c))}else{const p=W.spots[k];c=V.add(p,OFF[k]||[.10,.05,.62]);f=V.norm(V.sub(p,c))}
+  const{p:P,n}=W.spots[k],c=V.add(P,V.mul(k==='eye'||k==='leaf'?n:V.norm(V.add(V.mul(n,.9),V.norm(V.sub(HOME.cam,P)))),OFF[k]||.55)),f=V.norm(V.sub(P,c));
   const[y,p]=aim(f),B=basis(y,p);let h=pickRay(c,B,f,{want:MAT[k],ref:k==='eye'?0:1});if(!h)return;h=sharpen(h,c,B);lock(h);
-  const uo=V.norm(V.sub(c,h.p)),u0=V.norm(S.rel),a=Math.acos(clamp(V.dot(uo,u0),-1,1)),keep=k==='petal'||k==='leaf'?0:Math.min(a,.30);let u1=uo;if(a>1e-3)u1=V.norm(V.add(V.mul(uo,Math.sin(a-keep)),V.mul(u0,Math.sin(keep))));if(V.dot(u1,h.n)<.5&&V.dot(uo,h.n)>V.dot(u1,h.n))u1=uo;
+  const uo=V.norm(V.sub(c,h.p)),u0=V.norm(S.rel),a=Math.acos(clamp(V.dot(uo,u0),-1,1)),keep=k==='petal'||k==='leaf'||k==='eye'?0:Math.min(a,.30);let u1=uo;if(a>1e-3)u1=V.norm(V.add(V.mul(uo,Math.sin(a-keep)),V.mul(u0,Math.sin(keep))));if(V.dot(u1,h.n)<.5&&V.dot(uo,h.n)>V.dot(u1,h.n))u1=uo;
   const[y0,p0]=aim(V.mul(u0,-1));let dy=S.yaw-y0;dy-=Math.round(dy/6.28318)*6.28318;const ang=Math.acos(clamp(V.dot(u0,u1),-1,1));S.glide={t:0,T:1.9+ang*.9,u0,u1,ang,off:[dy,S.pitch-p0],wait:ang>.9};S.dive={to:MIND};touch()}
 export function home(){S.dive=null;if(dist()<.3){S.dive={to:.5,then:()=>flyTo({c:HOME.cam,y:HOME.yaw,p:HOME.pitch,d:2.2})}}else flyTo({c:HOME.cam,y:HOME.yaw,p:HOME.pitch,d:2.4})}
 export function goScale(d){if(!S.hit)target(0,0);S.zoom=0;S.dive={to:d}}

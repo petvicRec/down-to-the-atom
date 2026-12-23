@@ -2,10 +2,14 @@
 import {SURF,NEARP} from './surface.js';
 import {GL,NOISE,FULLVS,rng,mul4,viewRot,persp,ortho,V} from './gl.js';
 export const LOOK=NOISE+`
-const vec3 KEY=vec3(-.4157,.4454,.7930);// the bright open sky in front of her: a huge soft light
+const vec3 KEY=vec3(-.3599,.7398,.5698);// the bright open sky in front of her: a huge soft light
 uniform mat4 uVP,uSVP;uniform vec3 uCam,uSunD,uSunC,uSkyC,uGndC,uSCam;uniform float uPx,uSoft;uniform sampler2D uPano;uniform sampler2DShadow uShadow;
 float hills(vec2 p){return .10*sin(p.x*.31+1.)*cos(p.y*.27)+.22*(n2(p*.13)-.5)+.03*n2(p*1.1);}
-float ground(vec2 p){return hills(p)-hills(vec2(0))*exp(-dot(p,p)*.5);}
+// Where she lies: distance outside her outline, and the level, trodden spot beneath her.
+float lie(vec2 p){vec2 a=vec2(-.72,.262),b=vec2(1.02,-.37),d=b-a;float t=clamp(dot(p-a,d)/dot(d,d),0.,1.);return length(p-a-d*t)-mix(.27,.38,smoothstep(.35,.7,t));}
+// The open side, towards the first camera: nothing tall grows there.
+float lane(vec2 p){return smoothstep(.95,.60,abs(p.x+.30)/(.75+.25*p.y))*smoothstep(-.1,.3,p.y)*smoothstep(2.9,2.2,p.y);}
+float ground(vec2 p){vec2 q=vec2(p.x*.940-p.y*.342,p.x*.342+p.y*.940)/vec2(1.7,1.05);float w=exp(-pow(dot(q,q),2.));return (hills(p)-hills(vec2(0)))*(1.-w);}
 vec3 pano(vec3 d,float lod){float az=atan(d.x,-d.z)/6.2831853*6.+.5,el=asin(clamp(d.y,-1.,1.))*57.2958;
   float m=abs(mod(az,2.)-1.);vec2 q=vec2(mix(.02,.98,m),clamp((13.5-el)/13.5*.29,.004,.29));
   vec3 t=textureLod(uPano,q,lod).rgb;t=pow(t,vec3(2.2))*1.25;
@@ -35,12 +39,12 @@ void main(){float t=floor(float(gl_VertexID)/2.)/uSeg,s=float(gl_VertexID&1)*2.-
   if(uPx>0.){vec4 q=uVP*vec4(g.x-uCam.x,.35-uCam.y,g.y-uCam.z,1.);float m=max(q.w,0.)+.9;if(q.w<-.9||abs(q.x)>m+uMg.x*.95||abs(q.y)>m+uMg.y*1.1||dc>uTile*.5||dc<uInner*.70){gl_Position=vec4(2.,2.,2.,1.);vW=vN=vC=vec3(0);vT=vS=0.;return;}}
   float r1=h21(g*7.13+1.),r2=h21(g*3.7+9.),r3=a.z,r4=a.w;float cs=uTile<8.?.13:uTile<30.?.20:.42;vec2 ci=floor(g/cs),tc=(ci+.5+(h22(ci+3.)-.5)*.8)*cs;float tr=h21(ci+11.),far=smoothstep(3.,14.,dc);
   vec2 off=g-tc;g=mix(g,tc,mix(.62,.12,far)*step(.18,r4));float patchy=fbm(g*.55+3.),big=fbm(g*.13+7.);
-  float H=mix(.20,.60,patchy*1.2)*(.50+.55*r1)*(.62+.75*tr)*uTall*(.8+.5*big);float dg=length((g-vec2(.03,-.04))*vec2(1.,1.2));H*=smoothstep(.13,.34,dg);H=min(H,mix(.62,2.,smoothstep(.4,1.4,dg)));
-  float trail=abs(g.x+.55+.22*sin(g.y*.8)+.05*g.y);H*=mix(.16,1.,smoothstep(.12,.5,trail+.2*(r2-.5)));
+  float H=mix(.20,.60,patchy*1.2)*(.50+.55*r1)*(.62+.75*tr)*uTall*(.8+.5*big);float dg=lie(g);float ln=lane(g);H=max(H,.10*smoothstep(1.5,.4,dg));H=min(H,.055+.26*max(dg,0.)+.05*r2+smoothstep(.9,1.6,dg));H=mix(H,min(H,.10+.09*r1),ln);if(dg<.0)H*=.55;float lay=smoothstep(.35,-.05,dg);
+  float trail=abs(g.x+3.1+.22*sin(g.y*.8)+.05*g.y);H*=mix(.16,1.,smoothstep(.12,.5,trail+.2*(r2-.5)));
   H*=smoothstep(uTile*.5,uTile*.40,dc)*smoothstep(uInner*.72,uInner,dc+.001);
   bool thin=r4>.86;float w=uW*(thin?.34:.62+.75*r2)*(1.-pow(t,2.6))*(.62+.38*sin(min(t*2.6,1.57)));w=max(w,dc*uPx*.60*(1.-t*.85));w*=smoothstep(.01,.05,H);if(thin)H*=1.28;
   float an=atan(off.y,off.x)+(r3-.5)*2.6;vec2 dir=vec2(cos(an),sin(an));dir=normalize(dir+vec2(.35,-.12));
-  float th=.05+.34*r2*r2+.10*tr,ka=(thin?.25:.35+1.75*r3*r3)*(.6+.8*r1);float th1=th+ka*t;vec2 arc=vec2(cos(th)-cos(th1),sin(th1)-sin(th))/ka*H*1.12;
+  float th=.05+.34*r2*r2+.10*tr+lay*(.5+.7*r1),ka=(thin?.25:.35+1.75*r3*r3)*(.6+.8*r1);float th1=th+ka*t;vec2 arc=vec2(cos(th)-cos(th1),sin(th1)-sin(th))/ka*H*1.12;
   vec3 p=vec3(g.x,ground(g),g.y);p.xz+=dir*arc.x;p.y+=arc.y;
   float tw=(r1-.5)*1.5*t;vec3 side0=vec3(-dir.y,0.,dir.x),tn=normalize(vec3(dir.x*sin(th1),cos(th1),dir.y*sin(th1))),up=cross(side0,tn);vec3 side=side0*cos(tw)+up*sin(tw);
   p+=side*s*w*.5;vN=normalize(cross(side,tn)*(1.-.35*far)+side*s*.62+vec3(0.,.9*far,0.));vW=p;vT=t;vS=s;
@@ -61,7 +65,7 @@ const PLANTVS=LOOK+`
 layout(location=0)in vec3 p0;layout(location=1)in vec3 n0;layout(location=2)in vec4 c0;layout(location=3)in vec4 a;uniform float uTile,uTall;out vec3 vW,vN;out vec4 vC;flat out float vR;
 void main(){vec2 g=a.xy;if(uTile>0.){g*=uTile;g+=floor((uCam.xz-g)/uTile+.5)*uTile;}
   float R=h21(g*5.1+2.),R2=h21(g*2.3+7.);float an=a.z*6.2831,c=cos(an),s=sin(an);float sc=a.w*(.78+.45*R);
-  float dg=length(g);if(dg<.42)sc=0.;float dc=length(g-uCam.xz);if(uTile>0.)sc*=smoothstep(uTile*.5,uTile*.42,dc);
+  float dg=lie(g);sc*=smoothstep(.02,.16,dg)*mix(.42,1.,smoothstep(.15,1.1,dg))*(1.-.80*lane(g));float dc=length(g-uCam.xz);if(uTile>0.)sc*=smoothstep(uTile*.5,uTile*.42,dc);
   vec3 p=p0*sc;p.xz+=vec2(cos(R2*40.),sin(R2*40.))*(uTall>0.?.05+.06*R:(R-.3)*.28)*p.y*p.y;p.xz=mat2(c,s,-s,c)*p.xz;vec3 n=n0;n.xz=mat2(c,s,-s,c)*n.xz;
   vW=p+vec3(g.x,ground(g)-.01,g.y);vN=n;vC=c0;vR=R;gl_Position=uVP*vec4(vW-uCam,1.);}`;
 const PLANTFS=LOOK+OUT+SURF+NEARP+`in vec3 vW,vN;in vec4 vC;flat in float vR;void main(){vec3 n=normalize(vN),v=normalize(uCam-vW);if(dot(n,v)<0.)n=-n;
@@ -71,7 +75,7 @@ const PLANTFS=LOOK+OUT+SURF+NEARP+`in vec3 vW,vN;in vec4 vC;flat in float vR;voi
   emit(haze(col,vW),1.,vW,n,m>5.5?5.:m,sqrt(c));}`;
 const GROUNDVS=LOOK+`layout(location=0)in vec2 a;out vec3 vW,vN;void main(){float r=length(a);vec2 g=a*mix(.6,1.,r)*r*110.+floor(uCam.xz);vec3 p=vec3(g.x,ground(g),g.y);float e=.05;vN=normalize(vec3(ground(g-vec2(e,0))-ground(g+vec2(e,0)),2.*e,ground(g-vec2(0,e))-ground(g+vec2(0,e))));vW=p;gl_Position=uVP*vec4(p-uCam,1.);}`;
 const GROUNDFS=LOOK+OUT+`in vec3 vW,vN;void main(){vec3 n=normalize(vN);vec2 g=vW.xz;float f=fbm(g*9.),k=fbm(g*70.);n=normalize(n+vec3(n2(g*160.)-.5,0.,n2(g*160.+9.)-.5)*.7);
-  vec3 c=mix(vec3(.050,.040,.028),vec3(.13,.105,.068),k);c=mix(c,vec3(.045,.065,.022),smoothstep(.35,.7,f)*.7);float d=length(vW-uCam);c=mix(c,mix(vec3(.050,.078,.022),vec3(.105,.100,.045),smoothstep(.3,.7,fbm(g*.13+7.)))*(.55+.7*k)*(.7+.6*f),smoothstep(3.,14.,d));
+  vec3 c=mix(vec3(.050,.040,.028),vec3(.13,.105,.068),k);c=mix(c,vec3(.045,.065,.022),smoothstep(.35,.7,f)*.7);c=mix(c,mix(vec3(.070,.085,.030),vec3(.16,.135,.070),k)*(.5+.7*f),.75*smoothstep(1.3,.2,lie(g)));float d=length(vW-uCam);c=mix(c,mix(vec3(.050,.078,.022),vec3(.105,.100,.045),smoothstep(.3,.7,fbm(g*.13+7.)))*(.55+.7*k)*(.7+.6*f),smoothstep(3.,14.,d));
   float sh=shadow(vW,n,.01);float occ=mix(.36,.80,smoothstep(5.,24.,d));vec3 col=c*(uSkyC*.8*occ+uSunC*sh*max(dot(n,uSunD),0.)*occ);emit(haze(col,vW),1.,vW,vec3(0,1,0),5.,sqrt(c));}`;
 // Trees at the edge of the meadow: crowns of leafy twigs, lit as rounded masses.
 const TREEVS=LOOK+`layout(location=0)in vec4 p;layout(location=1)in vec4 q;layout(location=2)in vec4 n;layout(location=3)in vec4 a;out vec3 vW,vN;out vec2 vQ;out vec4 vD;flat out vec3 vC;
