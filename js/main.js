@@ -94,7 +94,7 @@ function start(){
 }
 export function dive(at){if(dist()>.07&&!target(...at))return;S.zoom=0;S.dive={to:MIND};ui.used()}
 // One unbroken move from wherever you stand: turn to face the spot while approaching it, and keep going.
-const OFF={eye:.40,hair:.45},MAT={skin:1,hair:2,dress:3,petal:4,leaf:5,eye:6};
+const OFF={eye:.40,hair:.45},MAT={skin:1,hair:2,shirt:3,petal:4,leaf:5,eye:6};
 export function spot(k){S.zoom=0;S.fly=S.glide=null;if(dist()<.3){S.dive={to:.75,then:()=>spot(k)};return}
   const{p:P,n}=W.spots[k],c=V.add(P,V.mul(k==='eye'||k==='leaf'?n:V.norm(V.add(V.mul(n,.9),V.norm(V.sub(HOME.cam,P)))),OFF[k]||.55)),f=V.norm(V.sub(P,c));
   const[y,p]=aim(f),B=basis(y,p);let h=pickRay(c,B,f,{want:MAT[k],ref:k==='eye'?0:1});if(!h)return;h=sharpen(h,c,B);lock(h);

@@ -6,7 +6,7 @@ const vec3 KEY=vec3(-.3599,.7398,.5698);// the bright open sky in front of her: 
 uniform mat4 uVP,uSVP;uniform vec3 uCam,uSunD,uSunC,uSkyC,uGndC,uSCam;uniform float uPx,uSoft;uniform sampler2D uPano;uniform sampler2DShadow uShadow;
 float hills(vec2 p){return .10*sin(p.x*.31+1.)*cos(p.y*.27)+.22*(n2(p*.13)-.5)+.03*n2(p*1.1);}
 // Where she lies: distance outside her outline, and the level, trodden spot beneath her.
-float lie(vec2 p){vec2 a=vec2(-.72,.262),b=vec2(1.02,-.37),d=b-a;float t=clamp(dot(p-a,d)/dot(d,d),0.,1.);return length(p-a-d*t)-mix(.27,.38,smoothstep(.35,.7,t));}
+float lie(vec2 p){vec2 a=vec2(-.72,.262),b=vec2(1.02,-.37),d=b-a;float t=clamp(dot(p-a,d)/dot(d,d),0.,1.);return length(p-a-d*t)-mix(.27,.20,smoothstep(.40,.7,t));}
 // The open side, towards the first camera: nothing tall grows there.
 float lane(vec2 p){return smoothstep(.95,.60,abs(p.x+.30)/(.75+.25*p.y))*smoothstep(-.1,.3,p.y)*smoothstep(2.9,2.2,p.y);}
 float ground(vec2 p){vec2 q=vec2(p.x*.940-p.y*.342,p.x*.342+p.y*.940)/vec2(1.7,1.05);float w=exp(-pow(dot(q,q),2.));return (hills(p)-hills(vec2(0)))*(1.-w);}
@@ -39,7 +39,7 @@ void main(){float t=floor(float(gl_VertexID)/2.)/uSeg,s=float(gl_VertexID&1)*2.-
   if(uPx>0.){vec4 q=uVP*vec4(g.x-uCam.x,.35-uCam.y,g.y-uCam.z,1.);float m=max(q.w,0.)+.9;if(q.w<-.9||abs(q.x)>m+uMg.x*.95||abs(q.y)>m+uMg.y*1.1||dc>uTile*.5||dc<uInner*.70){gl_Position=vec4(2.,2.,2.,1.);vW=vN=vC=vec3(0);vT=vS=0.;return;}}
   float r1=h21(g*7.13+1.),r2=h21(g*3.7+9.),r3=a.z,r4=a.w;float cs=uTile<8.?.13:uTile<30.?.20:.42;vec2 ci=floor(g/cs),tc=(ci+.5+(h22(ci+3.)-.5)*.8)*cs;float tr=h21(ci+11.),far=smoothstep(3.,14.,dc);
   vec2 off=g-tc;g=mix(g,tc,mix(.62,.12,far)*step(.18,r4));float patchy=fbm(g*.55+3.),big=fbm(g*.13+7.);
-  float H=mix(.20,.60,patchy*1.2)*(.50+.55*r1)*(.62+.75*tr)*uTall*(.8+.5*big);float dg=lie(g);float ln=lane(g);H=max(H,.10*smoothstep(1.5,.4,dg));H=min(H,.055+.26*max(dg,0.)+.05*r2+smoothstep(.9,1.6,dg));H=mix(H,min(H,.10+.09*r1),ln);if(dg<.0)H*=.55;float lay=smoothstep(.35,-.05,dg);
+  float H=mix(.20,.60,patchy*1.2)*(.50+.55*r1)*(.62+.75*tr)*uTall*(.8+.5*big);float dg=lie(g);float ln=lane(g);H=max(H,.10*smoothstep(1.5,.4,dg));H=min(H,.055+.26*max(dg,0.)+.05*r2+smoothstep(.9,1.6,dg));H=mix(H,min(H,.10+.09*r1),ln);if(dg<.0)H*=mix(.55,.14,smoothstep(-.09,-.15,dg));float lay=smoothstep(.35,-.05,dg);
   float trail=abs(g.x+3.1+.22*sin(g.y*.8)+.05*g.y);H*=mix(.16,1.,smoothstep(.12,.5,trail+.2*(r2-.5)));
   H*=smoothstep(uTile*.5,uTile*.40,dc)*smoothstep(uInner*.72,uInner,dc+.001);
   bool thin=r4>.86;float w=uW*(thin?.34:.62+.75*r2)*(1.-pow(t,2.6))*(.62+.38*sin(min(t*2.6,1.57)));w=max(w,dc*uPx*.60*(1.-t*.85));w*=smoothstep(.01,.05,H);if(thin)H*=1.28;

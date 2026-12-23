@@ -28,7 +28,7 @@ export const NP=30,GAZE=[-.60,.60,1.28];// where she looks: the first camera
 export function build(H,R){
   const J=H.J,hr=J.head.R,hp=J.head.p,h0=J.head.r,rot=v=>[0,1,2].map(i=>hr[i*3]*v[0]+hr[i*3+1]*v[1]+hr[i*3+2]*v[2]),toW=p=>V.add(hp,rot(V.sub(p,h0)));
   const out={toW,rot,head:hr},M={};
-  for(const k of['body','eyeL','eyeR','tights','skirt']){let m=H.parts[k];for(let i=0;i<(k==='skirt'?1:2);i++)m=subdivide(m);M[k]=m}
+  for(const k of['body','eyeL','eyeR','tee','shorts']){let m=H.parts[k];for(let i=0;i<(k==='tee'||k==='shorts'?1:2);i++)m=subdivide(m);M[k]=m}
   out.eyes=['eyeL','eyeR'].map((k,i)=>{const s=i?-1:1,C=[EYE[0]*s,EYE[1],EYE[2]],c=toW(C),fw=V.norm(rot([0,-.03,1])),Z=((g)=>{const a=Math.acos(V.dot(g,fw)),m=.21;if(a<m)return g;const o=V.norm(V.sub(g,V.mul(fw,Math.cos(a))));return V.add(V.mul(fw,Math.cos(m)),V.mul(o,Math.sin(m)))})(V.norm(V.sub(GAZE,c))),up=rot([0,1,0]),X=V.norm(V.cross(up,Z)),Y=V.cross(Z,X),p=M[k].p,[zc,rc]=CORNEA;
     for(let j=0;j<p.length;j+=6){const d=V.norm(V.sub([p[j],p[j+1],p[j+2]],c)),dz=V.dot(d,Z);let l=ER;{const b=zc*dz,h=b*b-zc*zc+rc*rc;if(h>0&&dz>.8)l=Math.max(l,b+Math.sqrt(h))}l*=1e-3;for(let a=0;a<3;a++)p[j+a]=c[a]+d[a]*l;const r=[0,1,2].map(a=>hr[a]*d[0]+hr[3+a]*d[1]+hr[6+a]*d[2]);for(let a=0;a<3;a++)p[j+3+a]=C[a]+r[a]*l}
     return{c,X,Y,Z}});
@@ -45,12 +45,8 @@ export function build(H,R){
     const raw=[];for(let x=a;x<=b;x++){const c=cols[x]||[N/2,N/2];raw.push([(c[1]-N/2)*S,zt(x,c[1],1),(c[0]-N/2)*S,zt(x,c[0]-1,-1)])}
     const sm3=raw.map((_,i)=>[0,1,2,3].map(k=>{let t=0,n=0;for(let d=-4;d<=4;d++){const r=raw[i+d];if(r){t+=r[k];n++}}return t/n}));return{x0:(a-N/2)*S,x1:(b-N/2)*S,at:u=>{const f=Math.min(.9999,Math.max(0,u))*(sm3.length-1),i=Math.floor(f),A=sm3[i],B=sm3[Math.min(i+1,sm3.length-1)];return A.map((v,k)=>v+(B[k]-v)*(f-i))}}});
   out.eyes.forEach((e,i)=>{const r=rims[i];e.lid={uLx:[r.x0,r.x1],uLid:Array.from({length:LN},(_,k)=>r.at(k/(LN-1))).flatMap(a=>[a[2],a[0]])}});
-  // The bodice stands a little off the skin, with small pulls towards the waist seam. The skirt comes ready draped.
-  const ns=a=>Math.sin(a)*.6+Math.sin(a*2.3+1.7)*.4;
-  {const m=M.tights,n=normals(m.p,m.q,6);for(let i=0;i<n.length/3;i++){const j=i*6,x=m.p[j+3],y=m.p[j+4],z=m.p[j+5],th=Math.atan2(x,z),up=sm(1.33,1.38,y);
-      const d=.0042-.0018*up+(1-up)*(.0011*ns(th*11+y*22)*sm(1.27,1.10,y)+.0016*Math.sin(th*46+ns(y*30))*Math.exp(-(((y-1.052)/.032)**2)));for(let c=0;c<3;c++)m.p[j+c]+=n[i*3+c]*d}}
   const parts=out.parts={};for(const k in M){const m=M[k];parts[k]={p:m.p,q:m.q,n:normals(m.p,m.q,6),t:tris(m.q)}}
-  const B=parts.body,rn=normals(B.p,B.q,6,3),near=new Near([{p:B.p.map((v,i)=>B.p[i-i%6+3]<-.445?9:v),n:B.n},{p:parts.tights.p,n:parts.tights.n}]);out.near=near;
+  const B=parts.body,rn=normals(B.p,B.q,6,3),near=new Near([{p:B.p.map((v,i)=>B.p[i-i%6+3]<-.445?9:v),n:B.n},{p:parts.tee.p,n:parts.tee.n}]);out.near=near;
   const headV=[];for(let i=0;i<B.p.length/6;i++)if(B.p[i*6+4]>1.47&&B.p[i*6+5]>-.2)headV.push(i);
   // Closest point on the resting face to (x,y), seen from the front.
   const front=(x,y)=>{let b=1e9,k=0;for(const i of headV){if(rn[i*3+2]<.15)continue;const d=(B.p[i*6+3]-x)**2+(B.p[i*6+4]-y)**2-(B.p[i*6+5]>.09?0:-1e-4);if(d<b){b=d;k=i}}const n=[rn[k*3],rn[k*3+1],rn[k*3+2]],z=B.p[k*6+5]-(n[0]*(x-B.p[k*6+3])+n[1]*(y-B.p[k*6+4]))/n[2];return{p:[x,y,z],n}};out.front=front;
@@ -89,6 +85,6 @@ export function build(H,R){
   const nearest=(P,t)=>{let b=1e9,k=0;for(let i=0;i<P.p.length;i+=6){const d=(P.p[i+3]-t[0])**2+(P.p[i+4]-t[1])**2+(P.p[i+5]-t[2])**2;if(d<b){b=d;k=i}}return{p:[P.p[k],P.p[k+1],P.p[k+2]],n:[P.n[k/2],P.n[k/2+1],P.n[k/2+2]]}};
   {const nc=[],na=[],nd=[],a0=V.norm(V.sub(J['finger2-3.L'].e,J['finger2-1.L'].r)),ac=V.sub(J['finger5-1.L'].r,J['finger2-1.L'].r);let up=V.norm(V.cross(a0,ac));if(up[1]<0)up=V.mul(up,-1);
     for(let i=1;i<6;i++){const f=J[`finger${i}-3.L`],a=V.norm(V.sub(f.e,f.r));let d=i===1?V.norm(V.add(V.mul(up,.45),[.35,.1,.8])):up;d=V.norm(V.sub(d,V.mul(a,V.dot(d,a))));let P=V.add(f.e,V.mul(a,-.0062)),b=-1;for(let q=0;q<B.p.length;q+=6){const w=V.sub([B.p[q+3],B.p[q+4],B.p[q+5]],P),h=V.dot(w,d),k=V.sub(w,V.mul(d,h));if(V.len(k)<.004&&h>b&&h<.014)b=h}nc.push(...V.add(P,V.mul(d,Math.max(b,.004))));na.push(...a);nd.push(...d)}const kc=[],ka=[],kd=[];for(const k of['1-3','2-2','3-2','4-2','5-2','2-3','3-3','4-3','5-3']){const f=J[`finger${k}.L`],a=V.norm(V.sub(f.e,f.r)),i=+k[0]-1;kc.push(f.r[0]*1e3,(f.r[1]-1.55)*1e3,(f.r[2]-.1)*1e3);ka.push(...a);kd.push(nd[i*3],nd[i*3+1],nd[i*3+2])}out.nails={uNc:nc,uNa:na,uNd:nd,uKc:kc,uKa:ka,uKd:kd}}
-  out.spots={skin:nearest(B,[-.043,1.538,.13]),eye:(e=>({p:V.add(e.c,V.mul(V.add(V.mul(e.Z,14.6),V.add(V.mul(e.X,2.2),V.mul(e.Y,-3.1))),1e-3)),n:V.norm(V.add(e.Z,V.mul(e.Y,-.30)))}))(out.eyes[1]),dress:nearest(parts.tights,[-.075,1.17,.10])};
+  out.spots={skin:nearest(B,[-.043,1.538,.13]),eye:(e=>({p:V.add(e.c,V.mul(V.add(V.mul(e.Z,14.6),V.add(V.mul(e.X,2.2),V.mul(e.Y,-3.1))),1e-3)),n:V.norm(V.add(e.Z,V.mul(e.Y,-.30)))}))(out.eyes[1]),shirt:nearest(parts.tee,[-.075,1.17,.10])};
   {const T=toW([-.018,1.685,.045]);let b=1e9,k=null;for(let g=0;g<roots.length;g++)for(let q=3;q<12;q++){const o=(g*NP+q)*4,p=[G[o],G[o+1],G[o+2]],d=V.len(V.sub(p,T))-p[1]*.3-p[2]*.5;if(d<b){b=d;k=p}}out.spots.hair={p:k,n:V.norm([-.35,.75,.55])}}
   return out}

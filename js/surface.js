@@ -10,13 +10,22 @@ float skinH(vec3 r,vec2 k){vec3 w=r+.13*vec3(n3(r*1.9),n3(r*1.9+5.),n3(r*1.9+9.)
 float freck(vec3 r,float m){float o=0.;vec3 w=r+.55*vec3(n3(r*1.3)-.5,n3(r*1.3+4.)-.5,n3(r*1.3+8.)-.5);for(int i=0;i<3;i++){float s=i==0?.21:i==1?.42:.80;vec3 f=vor3(w*s+float(i)*17.);float z=fract(f.z*7.13),on=smoothstep(1.-m*(i==0?.24:i==1?.42:.52),1.02-m*(i==0?.20:i==1?.36:.44),f.z);float R=.16+.24*z;o=max(o,on*smoothstep(R,R*.30,f.x)*(.35+.60*fract(z*5.7))*(i==2?.62:1.));}return o;}
 // Plain weave, 0.3 mm yarns: height of the top yarn.
 const float YARN=.30;
-float weaveH(vec2 p){vec2 q=p/YARN;q+=.10*vec2(n2(p.yx*2.),n2(p*2.+4.));float b=-1.;for(int k=0;k<4;k++){vec2 c=floor(q)+vec2(k&1,k>>1);float R=.118*(.9+.2*h11(c.x+.5));float e=(q.x-c.x)*YARN,y=.075*cos(3.14159*(q.y+c.x));if(abs(e)<R)b=max(b,y+sqrt(R*R-e*e)*.8);R=.118*(.9+.2*h11(c.y+40.5));e=(q.y-c.y)*YARN;y=-.075*cos(3.14159*(q.x+c.y));if(abs(e)<R)b=max(b,y+sqrt(R*R-e*e)*.8);}return max(b,-.10);}
-// Cotton printed with scattered small flowers. p in mm on the flat cloth, k tells bodice (0) from skirt (2).
-vec3 dye(vec2 p,float k,float aa){vec3 c=vec3(.66,.615,.535);p+=k*317.;vec2 g=floor(p/17.);aa=max(aa,.05);
-  vec2 sd=step(.5,fract(p/17.))*2.-1.;for(int i=0;i<4;i++){vec2 id=g+vec2(i&1,i>>1)*sd,h=h22(id+7.);float r=h21(id+3.),r2=h21(id+19.);if(r2>.80)continue;vec2 d=p-(id+.5+(h-.5)*.62)*17.;float sz=mix(2.1,4.3,r*r),an=r*6.28,cs=cos(an),sn=sin(an);d=mat2(cs,sn,-sn,cs)*d;float l=length(d);if(l>sz*3.2)continue;
-    vec2 e=d-vec2(sz*1.35,-sz*.3);float lf=min(length(vec2(e.x*.62+e.y*.2,e.y*1.7)),length(vec2((d.x+sz*1.1)*.7,(d.y+sz*.7)*1.8)))-sz*.42;c=mix(c,vec3(.185,.270,.150),smoothstep(aa,-aa,lf)*step(.35,r2)*.85);
-    float th=atan(d.y,d.x),pet=l-sz*(.66+.34*abs(cos(th*2.5))+.05*n2(p*.9));vec3 b=r>.62?vec3(.150,.225,.470):r>.30?vec3(.62,.235,.165):vec3(.70,.45,.13);c=mix(c,b*(.85+.35*smoothstep(0.,sz,l)),smoothstep(aa,-aa,pet)*.92);c=mix(c,r>.62?vec3(.75,.58,.22):vec3(.42,.16,.08),smoothstep(aa,-aa,l-sz*.24));}
-  return c;}
+// Height of the top yarn, and which way it runs (0 or 1).
+vec2 weaveV(vec2 p){vec2 q=p/YARN;q+=.10*vec2(n2(p.yx*2.),n2(p*2.+4.));vec2 b=vec2(-1.,0.);for(int k=0;k<4;k++){vec2 c=floor(q)+vec2(k&1,k>>1);float R=.118*(.9+.2*h11(c.x+.5));float e=(q.x-c.x)*YARN,y=.075*cos(3.14159*(q.y+c.x));if(abs(e)<R){float h=y+sqrt(R*R-e*e)*.8;if(h>b.x)b=vec2(h,0.);}R=.118*(.9+.2*h11(c.y+40.5));e=(q.y-c.y)*YARN;y=-.075*cos(3.14159*(q.x+c.y));if(abs(e)<R){float h=y+sqrt(R*R-e*e)*.8;if(h>b.x)b=vec2(h,1.);}}return vec2(max(b.x,-.10),b.y);}
+float weaveH(vec2 p){return weaveV(p).x;}
+// Denim is blue one way and nearly white the other. The shirt has one colour of yarn.
+vec3 yarn(float k,float d){return k<1.5?vec3(1.):d<.5?vec3(.50,.62,.76):vec3(1.62,1.44,1.26);}
+// Flower lace, p in mm: height of the pattern, raised cord, and how open the ground is here (0 filled, 1 bare net).
+vec3 lace(vec2 p){const float G=32.;float h=0.,co=0.;p+=.8*vec2(n2(p*.13)-.5,n2(p*.13+7.)-.5);float ry=floor(p.y/G);
+  for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){float y=ry+float(j),sh=.5*mod(y,2.);vec2 id=vec2(floor(p.x/G-sh)+float(i),y);vec2 o=h22(id+5.);float r1=h21(id+2.),R=mix(11.5,17.,r1);vec2 d=p-(id+.5+vec2(sh,0.)+(o-.5)*.30)*G;float l=length(d);if(l>R)continue;
+    float N=r1>.45?6.:5.,th=atan(d.y,d.x)+o.x*6.28,k=abs(cos(th*N*.5)),pr=R*(.56+.44*pow(k,.55)),e=l-pr,in_=smoothstep(.35,-.35,e),vn=.5+.5*cos(th*N*6.);
+    float a=in_*(.50+.28*k*smoothstep(R*.15,R*.6,l)+.10*vn*smoothstep(R*.25,R*.45,l)*smoothstep(R*.9,R*.6,l)),c=exp(-pow((e+.65)/.55,2.))+.8*exp(-pow((l-R*.20)/.55,2.))+.55*in_*exp(-pow((1.-k)*l*0.+k*l*.38/.6,2.))*smoothstep(R*.2,R*.3,l);a*=smoothstep(R*.08,R*.15,l);if(a+c*.4>h+co*.4){h=a;co=min(c,1.)*step(e,1.);}}
+  float v=n2(p*.105+21.),s=exp(-pow((v-.5)/.040,2.))*(1.-step(.2,h)),fl=smoothstep(.56,.66,n2(p*.17+4.));h=max(h,max(s*.62,fl*.42));co=max(co,s*.7);
+  float gp=smoothstep(.50,.60,n2(vec2(p.x*.052+3.,p.y*.150)+.35*n2(p*.09)))*(1.-smoothstep(.05,.30,h));return vec3(h,co,gp);}
+float net(vec2 p){vec2 q=mat2(.707,.707,-.707,.707)*p/1.25;vec2 d=abs(fract(q)-.5);return max(d.x,d.y);}
+// Colour of the cloth. p in mm on the flat cloth, k: 0 top (lined), 1 lace sleeve, 2 shorts.
+vec3 dye(vec2 p,float k,float aa){if(k>1.5){float s=.55*n2(vec2(p.x*2.1,p.y*.05))+.45*n2(vec2(p.x*.7+9.,p.y*.03)),m=fbm(p*.035+5.);return vec3(.150,.215,.310)*(.72+.38*s+.30*m);}
+  vec3 l=lace(p);float far=smoothstep(2.5,7.,aa);l=mix(l,vec3(.42,.30,.12),far);return mix(vec3(.060,.0042,.0090),vec3(.112,.0078,.0168),clamp(l.x*1.15,0.,1.))*(1.+.26*l.y)*(1.-.22*l.z);}
 vec3 vorZ(vec2 p){p+=.5;vec2 i=floor(p),f=fract(p);float a=9.,b=9.,id=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),c=i+g;vec2 o=dot(c,c)<.5?vec2(.5):.12+.76*h22(c+3.);vec2 r=g+o-f;float d=dot(r,r);if(d<a){b=a;a=d;id=h21(c+7.);}else b=min(b,d);}return vec3(sqrt(a),sqrt(b),id);}
 // Petal and leaf colour around the point being zoomed into; p.y runs along the petal. m fades the cells in.
 vec3 petalC(vec2 p,float m){float ve=abs(fract(p.x*.9+.06*sin(p.y*.8)+.5)-.5)/.9;vec3 c=mix(vec3(1.),vec3(.74,.60,.88),exp(-ve*ve*700.)*.8)*(.93+.14*fbm(p*vec2(3.,.5)));if(m>0.){vec3 w=vorZ(p*32.258);c*=mix(1.,(.80+.34*w.z)*(1.18-.55*w.x),m);}return c;}
